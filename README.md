@@ -45,6 +45,7 @@ TTYDRecomp is in its early days, and the work goes on. Download it from
   stay in the middle. Original 16:9 is an option
 - Fl4sh's other mods as switches, no files to install: Level of Detail (no pop-in), the game's color filter and
   sharpening filter off, Faster Text, Easy Superguard, and 999 of everything (Cheats tab)
+- Hold Y to run faster, 1.5 or 2 times Mario's speed (Gameplay tab, off by default)
 - Every story scene skippable (F1 menu, Gameplay tab: Skip cutscenes, on by default): the game skips some scenes
   itself with +; in the rest, its own Skip prompt now comes up a moment in, and + runs the scene to its end out of
   sight - the screen covered and the sound off for the few seconds it takes - so the story carries on where the scene
