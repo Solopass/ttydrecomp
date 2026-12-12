@@ -230,6 +230,28 @@ static const char *host_sym(uint64_t pc, uint64_t *offset) {
     return s ? s : plat_symbol(pc, offset);
 }
 
+// Why the program stops, once more as the report's last line: RecompLauncher's bug report carries only the log's end,
+// and issue #11's began below the "FATAL: " or "*** exception" line at the report's top.
+static char crash_why[400];  // (rt_fault_report's; a FATAL's is the log's last "FATAL: " line)
+static void crash_why_line(void) {
+    const char *why = crash_why[0] ? crash_why : log_last_fatal();
+    if (*why) fprintf(stderr, "[crash] TTYDRecomp stopped because of: %s\n", why);
+}
+
+// host_sym, our own program's code too: "ttydrecomp" + offset, as in the backtrace
+static const char *crash_place(uint64_t pc, uint64_t *offset) {
+    const char *s = host_sym(pc, offset);
+#ifdef _WIN32
+    extern char __ImageBase;
+    uint64_t base = (uint64_t)(uintptr_t)&__ImageBase;
+    if (!s && pc >= base && pc - base < 0x10000000) {
+        *offset = pc - base;
+        s = "ttydrecomp";
+    }
+#endif
+    return s;
+}
+
 void rt_fatal_trace(void) {
     log_crash_sync();  // (what was written is in the session's log file; the rest of the report goes straight there)
     fprintf(stderr, "host backtrace (guest functions are f_<addr>):\n");
@@ -257,7 +279,11 @@ void rt_fatal_trace(void) {
     playlog_crash_note();
     extern void vk_crash_note(void);  // (runtime/nvn/vulkan/exec.c: the draw or dispatch being recorded)
     vk_crash_note();
+    crash_why_line();
+    uint64_t t = plat_now_ns();
     plat_fatal_notice();
+    // (Windows: the other threads went on logging behind the message box)
+    if (plat_now_ns() - t > 500000000ull) crash_why_line();
     // our crash handler also catches SIGABRT: without this abort() re-entered it forever (a 5 GB log)
     signal(SIGABRT, SIG_DFL);
     abort();
@@ -338,7 +364,9 @@ bool rt_fault_watch(uint64_t fa, uint64_t pc) {
 void rt_fault_report(const char *what, uint64_t fa, uint64_t pc, uint64_t lr) {
     log_crash_sync();
     uint64_t po = 0, lo = 0;
-    const char *ps = host_sym(pc, &po), *ls = host_sym(lr, &lo);
+    const char *ps = crash_place(pc, &po), *ls = host_sym(lr, &lo);
+    snprintf(crash_why, sizeof crash_why, "%s accessing %#llx at %s+%llx", what, (unsigned long long)fa, ps ? ps : "?",
+             (unsigned long long)po);
     fprintf(stderr, "\n*** %s accessing %#llx\n    host pc %llx (%s+%llx)\n    host lr %llx (%s)\n", what,
             (unsigned long long)fa, (unsigned long long)pc, ps ? ps : "?", (unsigned long long)po,
             (unsigned long long)lr, ls ? ls : "?");

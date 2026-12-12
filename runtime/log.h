@@ -23,6 +23,8 @@ bool log_stderr_elsewhere(void);  // (stderr also goes to what it was given: a c
 void log_start_lines(const char *how);
 // A crash: everything written so far is in the file, and from here on stderr goes straight to it
 void log_crash_sync(void);
+// After log_crash_sync: what the last "FATAL: " line written said ("": none), the home folder hidden
+const char *log_last_fatal(void);
 // The session's end: an "[exit]" line with its length (a log without one ended in a crash or a killed process)
 void log_finish(const char *how);
 // The program starts itself again (an update, plat_exec): this session's file goes on in the new process. Returns
