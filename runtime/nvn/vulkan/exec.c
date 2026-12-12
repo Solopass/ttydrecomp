@@ -6690,7 +6690,11 @@ static void draw_(CmdRec *r, bool indexed) {
     // textures (stencil_slots; slots are known once the program is translated - the plain variant's are the same)
     if (pr && atomic_load(&pr->state) == 1 && pr->fi && stencil_slots(1, pr->fi, &fkey))
         pr = get_program(st.program, &vkey, &fkey, cls0);
-    if (pr && atomic_load(&pr->state) == 0 && small_targets()) wait_built(&pr->state, pr, WAIT_DRAW);
+    // Full-screen passes (three vertices) wait for their build too, as small targets do: one left out spoils the whole
+    // picture, and some run once and are kept - the snapshot of the 3D behind the pause menu, taken as it opens. Its
+    // shaders are first used there: the first pause of an installation had a black background
+    bool waits = (!indexed && r->x[2] == 3) || small_targets();
+    if (pr && atomic_load(&pr->state) == 0 && waits) wait_built(&pr->state, pr, WAIT_DRAW);
     if (!pr || atomic_load(&pr->state) != 1) {
         if (g_debug_frame)
             LOG("[draw] SKIPPED (program %s) mode %llu count %llu prog vs=%llx fs=%llx | rt %d %p\n",
@@ -7029,7 +7033,7 @@ static void draw_(CmdRec *r, bool indexed) {
         pipe_n++;
         run_job(build_pipeline, pp);
     }
-    if (atomic_load(&pp->state) == 0 && small_targets()) wait_built(&pp->state, pp, WAIT_DRAW);
+    if (atomic_load(&pp->state) == 0 && waits) wait_built(&pp->state, pp, WAIT_DRAW);
     if (atomic_load(&pp->state) != 1) {
         free(hud_split.idx);
         free(hud_split.inst_side);
