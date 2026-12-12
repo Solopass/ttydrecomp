@@ -5635,7 +5635,7 @@ static bool wait_built(_Atomic int *state, void *job, int kind);
 static uint32_t compute_runs_per_side(const ShaderInfo *si) {
     static int one = -1;
     if (one < 0) one = getenv("LARECOMP_LIGHT_900P") != NULL || g_vk.props.deviceType == VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU;
-    if (one || !si->uses_rscale) return 1;
+    if (one || !g_settings.fine_lighting || !si->uses_rscale) return 1;
     float scale = 1;
     for (int i = 0; i < si->nimg; i++) {
         if (si->img[i].type != TEXTYPE_2D && si->img[i].type != TEXTYPE_2D_ARRAY) continue;

@@ -40,7 +40,8 @@ Settings g_settings = {
     .show_fps = false,
     .frame_rate = 30,
     .color_filter = true,
-    .sharpening = true,
+    .sharpening = false,
+    .fine_lighting = true,
     .mod_res = GAME_RES_SWITCH,
     .vsync = true,
     .vsync_mode = VSYNC_MAILBOX,
@@ -267,7 +268,8 @@ void settings_load(void) {
             g_settings.mod_res = atoi(val) >= 0 && atoi(val) < GAME_RES_N && atoi(val) != GAME_RES_8K ? atoi(val) : 0;
         else if (!strcmp(key, "mod_light_fix")) g_settings.mod_light_fix = atoi(val) != 0;
         else if (!strcmp(key, "color_filter")) g_settings.color_filter = atoi(val) != 0;
-        else if (!strcmp(key, "sharpening")) g_settings.sharpening = atoi(val) != 0;
+        else if (!strcmp(key, "game_sharpening")) g_settings.sharpening = atoi(val) != 0;
+        else if (!strcmp(key, "fine_lighting")) g_settings.fine_lighting = atoi(val) != 0;
         else if (!strcmp(key, "fast_text")) g_settings.fast_text = atoi(val) != 0;
         else if (!strcmp(key, "skip_cutscenes")) g_settings.skip_cutscenes = atoi(val) != 0;
         else if (!strcmp(key, "easy_superguard")) g_settings.easy_superguard = atoi(val) != 0;
@@ -464,8 +466,8 @@ static void write_settings(void *o) {
     put(o, "show_fps = %d\n", g_settings.show_fps);
     put(o, "game_fps = %d\n", g_settings.frame_rate);
     put(o, "mod_res = %d\n", g_settings.mod_res);
-    put(o, "mod_lod = %d\nmod_light_fix = %d\ncolor_filter = %d\nsharpening = %d\n", g_settings.mod_lod,
-        g_settings.mod_light_fix, g_settings.color_filter, g_settings.sharpening);
+    put(o, "mod_lod = %d\nmod_light_fix = %d\ncolor_filter = %d\ngame_sharpening = %d\nfine_lighting = %d\n", g_settings.mod_lod,
+        g_settings.mod_light_fix, g_settings.color_filter, g_settings.sharpening, g_settings.fine_lighting);
     put(o, "fast_text = %d\nskip_cutscenes = %d\neasy_superguard = %d\ncheat_999 = %d\n", g_settings.fast_text,
         g_settings.skip_cutscenes, g_settings.easy_superguard, g_settings.cheat_999);
     put(o, "run_fast = %d\n", g_settings.run_fast == 150 || g_settings.run_fast == 200 ? g_settings.run_fast : 100);
