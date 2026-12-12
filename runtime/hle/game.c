@@ -251,7 +251,7 @@ int32_t rt_whole_steps(uint64_t key, float step, uint64_t site) {
         static const uint64_t sites[] = {0x70002bd408, 0x7000526450, 0x70006b107c, 0x700099367c, 0x70009936ec,
                                          0x70006a2910, 0x7000275634, 0x700049fc2c, 0x700049fcc4, 0x700049fd88,
                                          0x700049fe40, 0x700049fe84, 0x700049ff3c, 0x700049ffe4, 0x70004a031c,
-                                         0x7000a62484, 0x7000a70034};
+                                         0x7000a62484, 0x7000a70034, 0x7000316e80};
         for (unsigned s = 0; s < sizeof sites / sizeof sites[0]; s++)
             if (sites[s] == site && !(atomic_fetch_or(&seen, 1u << s) & (1u << s)))
                 LOG("[steps] whole-step site %llx first used (%s, step %.3f, area %s)\n", (unsigned long long)site,
@@ -551,6 +551,7 @@ bool ui_stretched(void) {
 void game_hooks_init(void) {  // (each boot, after dispatch_init)
     extern void motion_hooks_init(void);  // runtime/hle/motion.c
     motion_hooks_init();
+    { extern void script_step_hooks_init(void); script_step_hooks_init(); }  // (runtime/hle/scriptstep.c)
     evt_skip_hook();
     extern void achievements_hooks_init(void);  // runtime/hle/achievements.c (the battles' weapons)
     achievements_hooks_init();

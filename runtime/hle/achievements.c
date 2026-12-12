@@ -577,6 +577,18 @@ static void rt_prize_lv(Cpu *c) {
     static unsigned logged;
     if (logged < 300) logged++, LOG("[battle] action command prize level %d (id %d offset %d, weapon %s)\n", (int32_t)c->x[0], id, off, g_weapon);
 }
+// An enemy met or hit on the field: the scripts' CallBattle (0x700065b530: (enemy, encounter type, attack, flags)).
+// 0: a battle starts; 1: none, the enemy is beaten at once (a weaker one, with the First Attack or Bump Attack badge)
+static GuestFn g_call_battle;
+static void rt_call_battle(Cpu *c) {
+    uint32_t type = (uint32_t)c->x[1];  // (0: touched, 0x20000: jumped on, others: the hammer, partners, items)
+    g_call_battle(c);
+    static unsigned logged;
+    if (logged < 200)
+        logged++, LOG("[battle] an enemy %s on the field (area %s, encounter type %#x): %s\n",
+                      !type ? "touched" : type == 0x20000 ? "jumped on" : "hit", game_level_name(), type,
+                      (uint32_t)c->x[0] & 1 ? "beaten at once, no battle (a badge)" : "a battle");
+}
 void achievements_hooks_init(void) {
     static bool hooked;
     if (hooked) return;
@@ -586,6 +598,8 @@ void achievements_hooks_init(void) {
     if (g_get_present) hle_override(0x7000769c50, rt_get_present, "btl audience _get_present_item");
     g_prize_lv = dispatch_lookup(0x700077c070);
     if (g_prize_lv) hle_override(0x700077c070, rt_prize_lv, "btl GetResultPrizeLv");
+    g_call_battle = dispatch_lookup(0x700065b530);
+    if (g_call_battle) hle_override(0x700065b530, rt_call_battle, "CallBattle");
     g_set_result_ac = dispatch_lookup(0x700077c2a0);
     if (g_set_result_ac) hle_override(0x700077c2a0, rt_set_result_ac, "btl SetResultAC");
     hooked = true;
