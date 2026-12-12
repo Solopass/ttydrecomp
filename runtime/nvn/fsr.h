@@ -6,7 +6,7 @@
 // and their API headers are MIT (third_party/ffx-api). The SDK has no Linux or macOS runtime: there FSR 3 / 4 aren't
 // offered (FSR 1 stays). FSR 3 runs on any GPU; FSR 4 where the runtime lists it for this GPU (AMD Radeon RX 9000 /
 // 7000 / 6000 and some Ryzen APUs in SDK 2.4).
-// The renderer side is DLSS's (nvn/vulkan/exec.c: jitter, the scene's depth, zero motion vectors).
+// The renderer side is DLSS's (nvn/vulkan/exec.c "Temporal upscalers": jitter, the 3D's depth, motion vectors).
 #pragma once
 #include <stdbool.h>
 #include <stdint.h>
@@ -32,9 +32,10 @@ void fsr_shutdown(void);
 void fsr_jitter(uint32_t in_w, uint32_t out_w, float *x, float *y);
 
 // One FSR `major` upscale, recorded into e->cmd (outside any rendering): DLSS's inputs (all VK_IMAGE_LAYOUT_GENERAL).
-// color_space: 0 linear, 1 sRGB-encoded, 2 PQ-encoded (an HDR frame). reactive: NULL, or a VkImage at the input size
-// (reactive_format) of how much each pixel should follow this frame rather than its history (0..1: the HUD's)
-bool fsr_evaluate(int major, const DlssEval *e, int color_space, void *reactive, uint32_t reactive_format);
+// color_space: 0 linear, 1 sRGB-encoded, 2 PQ-encoded
+bool fsr_evaluate(int major, const DlssEval *e, int color_space);
+// The camera the next ones are drawn through: near and far in the game's units, the field of view up and down in radians
+void fsr_camera(float znear, float zfar, float fovy);
 
 #ifdef __cplusplus
 }

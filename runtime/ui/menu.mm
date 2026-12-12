@@ -709,8 +709,9 @@ static void tab_display(void) {
                  "NVIDIA's AI upscaling and anti-aliasing, on GeForce RTX graphics cards. It builds each frame from "
                  "several rendered ones, so a lower internal resolution still looks sharp, and edges are smooth. "
                  "While it's on it replaces the upscaler and anti-aliasing below. At Match display it only "
-                 "anti-aliases (DLAA).\n\nTurning and walking stay sharp; things that move on their own (enemies, "
-                 "shots) can leave faint trails.\n\nDLSS: %s", dlss_status());
+                 "anti-aliases (DLAA).\n\nOnly the 3D goes through it: menus, text and speech bubbles are drawn over it "
+                 "at the display's own resolution. Smoke and other see-through things can leave faint "
+                 "trails.\n\nDLSS: %s", dlss_status());
         if (!avail && !g_settings.dlss) opt_disable_next();
         opt_toggle("NVIDIA DLSS", &g_settings.dlss, false, d);
         dl_on = g_settings.dlss && avail;
@@ -758,8 +759,8 @@ static void tab_display(void) {
                  "AMD Radeon graphics.");
         if ((f3 || f4) && n < sizeof udm)
             n += (size_t)snprintf(udm + n, sizeof udm - n,
-                 "\n\nTurning and walking stay sharp; things that move on their own (enemies, shots) can leave faint "
-                 "trails. Menus and movies use FSR 1.");
+                 "\n\nWith FSR 3 / 4 only the 3D is scaled: menus, text and speech bubbles are drawn over it at the "
+                 "display's own resolution. Smoke and other see-through things can leave faint trails.");
 #ifdef _WIN32
         if (n < sizeof udm) n += (size_t)snprintf(udm + n, sizeof udm - n, "\n\nAMD FSR 3 / 4: %s.", fsr_status());
 #endif

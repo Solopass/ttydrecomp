@@ -38,7 +38,8 @@ TTYDRecomp is in its early days, and the work goes on. Download it from
   normal speed), or 90, 120 and 144 fps for fast displays (F1 menu, Video tab: Frame rate)
 - The game's own resolution raised (Fl4sh's resolution mods, built in: 720p, 1080p, 1440p, 3440x1440 or 4K), plus an
   internal resolution that scales the whole picture, its 3D drawn at full size instead of the Switch's stretched
-  1600x900, with finer lighting (an option), scaling filters, anti-aliasing, V-Sync choices and a Gamma setting
+  1600x900, with finer lighting (an option), scaling filters, anti-aliasing (on Windows also AMD FSR 3 / 4, which scales
+  the 3D alone: menus and text stay sharp), V-Sync choices and a Gamma setting
 - Any aspect ratio: on a screen wider than 16:9 (21:9, 32:9) the world fills it at the sides, and on a taller one
   (the Steam Deck's 16:10) above and below, instead of black bars. The HUD keeps its proportions with its corner
   pieces out at the screen's edges, or is stretched with the picture if you prefer; the pause screen can stretch or

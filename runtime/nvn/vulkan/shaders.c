@@ -666,48 +666,53 @@ static const char *builtin_src(const char *name, int *stage) {
                "layout(location = 0) out vec4 o;\n"
                "void main() { o = vec4(texelFetch(t, ivec2(gl_FragCoord.xy), 0).r, 0.0, 0.0, 1.0); }\n";
     }
-    // DLSS / FSR 3 / 4 (exec.c dlss_mv): the camera's motion vectors, in pixels - where each pixel was the last frame
-    // minus where it is now, without this frame's jitter. t: the scene's depth (OpenGL clip space through the depth
-    // range [a.z, 1]; under a.z: the gun, the helmet, the HUD, which move with the camera: zero); m: this frame's clip
-    // space -> the last frame's; a.xy: the image's size, a.w: 1 = its rows go bottom-up (lower-left origin); b.xy: this
-    // frame's jitter in pixels (as the viewport was shifted); b.z: 1 = h (the game image before the HUD) and g (as it
-    // is) are bound: where they differ, the HUD drew - zero
+    // DLSS / FSR 3 / 4 (exec.c tu_composite): motion vectors in pixels - where each pixel was the last frame minus where
+    // it is now, without this frame's jitter. t: the 3D's depth; m: this frame's clip space -> the last frame's (the
+    // camera's motion); a.xy: the image's size, a.z: 1 = depth 0..1, else OpenGL's -1..1; a.w: 1 = its rows go bottom-up
+    // (lower-left origin); b.xy: this frame's jitter in pixels (as the viewport was shifted); b.z: 1 = v holds the motion
+    // of what moved by itself (object_motion.frag), taken where its depth is the pixel's
+#define TU_MOTION_GLSL                                                                                              \
+    "layout(push_constant) uniform P { mat4 m; vec4 a; vec4 b; } pc;\n"                                             \
+    "layout(location = 0) out vec4 o;\n"                                                                             \
+    "vec2 moved(float d) {\n"                                                                                        \
+    "  vec2 uv = (gl_FragCoord.xy - pc.b.xy) / pc.a.xy;\n"                                                           \
+    "  vec2 n = vec2(uv.x * 2.0 - 1.0, pc.a.w > 0.5 ? uv.y * 2.0 - 1.0 : 1.0 - uv.y * 2.0);\n"                       \
+    "  vec4 q = pc.m * vec4(n, pc.a.z > 0.5 ? d : d * 2.0 - 1.0, 1.0);\n"                                            \
+    "  if (q.w <= 0.0) return vec2(0.0);\n"                                                                          \
+    "  vec2 n2 = q.xy / q.w;\n"                                                                                      \
+    "  vec2 uv2 = vec2(n2.x * 0.5 + 0.5, pc.a.w > 0.5 ? n2.y * 0.5 + 0.5 : 0.5 - n2.y * 0.5);\n"                     \
+    "  return (uv2 - uv) * pc.a.xy;\n"                                                                               \
+    "}\n"
     if (!strcmp(name, "motion.frag")) {
         *stage = STAGE_FRAGMENT;
         return "#version 450\n"
                "layout(set = 0, binding = 0) uniform sampler2D t;\n"
-               "layout(set = 0, binding = 1) uniform sampler2D h;\n"
-               "layout(set = 0, binding = 2) uniform sampler2D g;\n"
-               "layout(push_constant) uniform P { mat4 m; vec4 a; vec4 b; } pc;\n"
-               "layout(location = 0) out vec4 o;\n"
+               "layout(set = 0, binding = 1) uniform sampler2D v;\n"
+               TU_MOTION_GLSL
                "void main() {\n"
                "  float d = texelFetch(t, ivec2(gl_FragCoord.xy), 0).r;\n"
-               "  if (d < pc.a.z - 0.0001) { o = vec4(0.0); return; }\n"
                "  if (pc.b.z > 0.5) {\n"
-               "    vec3 e = abs(texelFetch(g, ivec2(gl_FragCoord.xy), 0).rgb - texelFetch(h, ivec2(gl_FragCoord.xy), 0).rgb);\n"
-               "    if (max(e.r, max(e.g, e.b)) > 1.5 / 255.0) { o = vec4(0.0); return; }\n"
+               "    vec4 w = texelFetch(v, ivec2(gl_FragCoord.xy), 0);\n"
+               "    float z = w.z + w.w / 2048.0;\n"
+               "    if (z > 0.0 && abs(z - d) < 2.0e-6) { o = vec4(w.xy, 0.0, 1.0); return; }\n"
                "  }\n"
-               "  vec2 uv = (gl_FragCoord.xy - pc.b.xy) / pc.a.xy;\n"
-               "  float z = (d - pc.a.z) / (1.0 - pc.a.z) * 2.0 - 1.0;\n"
-               "  vec2 n = vec2(uv.x * 2.0 - 1.0, pc.a.w > 0.5 ? uv.y * 2.0 - 1.0 : 1.0 - uv.y * 2.0);\n"
-               "  vec4 q = pc.m * vec4(n, z, 1.0);\n"
-               "  if (q.w <= 0.0) { o = vec4(0.0); return; }\n"
-               "  vec2 n2 = q.xy / q.w;\n"
-               "  vec2 uv2 = vec2(n2.x * 0.5 + 0.5, pc.a.w > 0.5 ? n2.y * 0.5 + 0.5 : 0.5 - n2.y * 0.5);\n"
-               "  o = vec4((uv2 - uv) * pc.a.xy, 0.0, 1.0);\n"
+               "  o = vec4(moved(d), 0.0, 1.0);\n"
                "}\n";
     }
-    // FSR 3 / 4's reactive mask (exec.c fsr_reactive): how much the HUD changed each pixel - h: the game image before
-    // the HUD, g: as it is - 0 where it didn't, up to 0.9 (AMD's advice: never quite 1) where it drew outright
-    if (!strcmp(name, "hud_reactive.frag")) {
+    // ... of a mesh that moved by itself, drawn again (exec.c tu_object_pass): m takes it all the way, its own motion and
+    // the camera's. Only where it is what's seen: t, the depth of the pass it was drawn in. The depth goes with it in two
+    // halves (z: in steps of 1 / 2048, w: the rest times 2048), for motion.frag to tell whether something was drawn over
+    // it later
+    if (!strcmp(name, "object_motion.frag")) {
         *stage = STAGE_FRAGMENT;
         return "#version 450\n"
-               "layout(set = 0, binding = 0) uniform sampler2D h;\n"
-               "layout(set = 0, binding = 1) uniform sampler2D g;\n"
-               "layout(location = 0) out vec4 o;\n"
+               "layout(set = 1, binding = 0) uniform sampler2D t;\n"
+               TU_MOTION_GLSL
                "void main() {\n"
-               "  vec3 e = abs(texelFetch(g, ivec2(gl_FragCoord.xy), 0).rgb - texelFetch(h, ivec2(gl_FragCoord.xy), 0).rgb);\n"
-               "  o = vec4(0.9 * smoothstep(1.5 / 255.0, 24.0 / 255.0, max(e.r, max(e.g, e.b))), 0.0, 0.0, 1.0);\n"
+               "  float d = texelFetch(t, ivec2(gl_FragCoord.xy), 0).r;\n"
+               "  if (abs(gl_FragCoord.z - d) > 1.0e-6) discard;\n"
+               "  float h = floor(d * 2048.0);\n"
+               "  o = vec4(moved(d), h / 2048.0, d * 2048.0 - h);\n"
                "}\n";
     }
     // The game's image (post pass, before SMAA / FSR / DLSS) as PQ, in BT.2020 (Wide color's colors past BT.709 are

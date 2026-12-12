@@ -202,6 +202,7 @@ typedef struct TexBackend {
     uint64_t hash_ticket;  // a first upload's data_hash still being worked out by a fill thread (textures.c tex_fill)
     uint32_t wgen;  // page write tracking generation at the last upload check (textures.c)
     bool scalable, presented;
+    bool picture;  // the game image, or its depth buffer: not the 3D's (exec.c tu_composite; textures.c target_scale)
     bool ui_layer;  // a full-size layer a mesh lays over a presented image (the HUD's minimap): that mesh is boxed
                     // like UI, not filled like the scene's composite (exec.c ui_boxed)
     bool presented_depth;  // the depth buffer a presented image is drawn with: depth-only draws into it are boxed as

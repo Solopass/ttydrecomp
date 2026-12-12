@@ -4,6 +4,7 @@
 
 typedef struct {
     double sx, sy;             // render-target scale (relative to the sizes the game gives its targets)
+    double scene;              // the 3D's size over the picture's (< 1 while a temporal upscaler brings it there)
     double shape;              // window aspect / 16:9 when the image is reshaped (> 1 wider, < 1 taller), else 1
     double vx, vy, vw, vh;     // where the image is drawn in the window (pixels)
 } OutScale;
