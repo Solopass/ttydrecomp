@@ -270,6 +270,7 @@ void settings_load(void) {
         else if (!strcmp(key, "fast_text")) g_settings.fast_text = atoi(val) != 0;
         else if (!strcmp(key, "skip_cutscenes")) g_settings.skip_cutscenes = atoi(val) != 0;
         else if (!strcmp(key, "easy_superguard")) g_settings.easy_superguard = atoi(val) != 0;
+        else if (!strcmp(key, "run_fast")) g_settings.run_fast = atoi(val) == 150 || atoi(val) == 200 ? atoi(val) : 100;
         else if (!strcmp(key, "cheat_999")) g_settings.cheat_999 = atoi(val) != 0;
         else if (!strcmp(key, "vsync")) {  // (before vsync_mode, which says more, when it's there)
             g_settings.vsync = atoi(val) != 0;
@@ -466,6 +467,7 @@ static void write_settings(void *o) {
         g_settings.mod_light_fix, g_settings.color_filter, g_settings.sharpening);
     put(o, "fast_text = %d\nskip_cutscenes = %d\neasy_superguard = %d\ncheat_999 = %d\n", g_settings.fast_text,
         g_settings.skip_cutscenes, g_settings.easy_superguard, g_settings.cheat_999);
+    put(o, "run_fast = %d\n", g_settings.run_fast == 150 || g_settings.run_fast == 200 ? g_settings.run_fast : 100);
     {
         static const char *const vm[] = {"mailbox", "fifo", "fifo_relaxed", "immediate"};
         put(o, "vsync = %d\nvsync_mode = %s\n", g_settings.vsync, vm[g_settings.vsync_mode & 3]);

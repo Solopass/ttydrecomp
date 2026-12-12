@@ -68,9 +68,9 @@ static bool str_is(uint64_t s, const char *want) {
     return !memcmp((const void *)(uintptr_t)s, want, n + 1);
 }
 static uint64_t g_mario;
-static int player_stopped(void) {
+uint64_t player_actor(void) {  // (the actor, 0: none - also runfast.c's)
     uint64_t list = LD64(0x7002578e60ull);
-    if (!ptr_ok(list, 0x18)) return -1;
+    if (!ptr_ok(list, 0x18)) return 0;
     if (g_mario) {  // (the one found before, if it's still in the list's first place it was)
         uint64_t st = ptr_ok(g_mario, 0x1030) ? LD64(g_mario + 0x1028) : 0;
         if (!ptr_ok(st, 0x40) || !str_is(g_mario + 0x10 + 0x6e8, "mario")) g_mario = 0;
@@ -79,8 +79,11 @@ static int player_stopped(void) {
         uint64_t n = LD64(list + 0x10);
         for (int k = 0; k < 4096 && n && n != list + 8 && ptr_ok(n, 0x700); k++, n = LD64(n + 8))
             if (str_is(n + 0x6e8, "mario")) { g_mario = n - 0x10; break; }
-        if (!g_mario) return -1;
     }
+    return g_mario;
+}
+static int player_stopped(void) {
+    if (!player_actor()) return -1;
     uint64_t st = LD64(g_mario + 0x1028);
     if (!ptr_ok(st, 0x40)) return -1;
     return LD8(st + 0x3d) && !LD8(st + 0x3e);

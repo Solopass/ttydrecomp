@@ -904,6 +904,16 @@ static void tab_gameplay_ttyd(void) {
                    "covered and the sound off for the few seconds it takes - so the story is where the scene leaves "
                    "it. Off: only the game's own skips."))
         settings_save();
+    opt_section("Running");
+    {
+        static const char *const names[] = {"Off", "1.5x", "2x"};
+        int v = g_settings.run_fast == 200 ? 2 : g_settings.run_fast == 150 ? 1 : 0;
+        if (opt_choice("Hold Y to run faster", &v, names, 3, 0,
+                       "While the game's Y button is held, Mario walks and runs at this many times his speed.")) {
+            g_settings.run_fast = v == 2 ? 200 : v == 1 ? 150 : 100;
+            settings_save();
+        }
+    }
     opt_section("Battles");
     if (opt_toggle("Easy Superguard", &g_settings.easy_superguard, false,
                    "Fl4sh's Easy Superguard: a guard (A) counts as a Superguard (B)."))
