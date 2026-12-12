@@ -558,8 +558,8 @@ static bool key_in(const char *key, size_t klen, const char *const *list, size_t
 static bool logged_key(const char *key, size_t klen) {
     static const char *const skip[] = {"wiimote_mid", "menu_tip_seen", "bind_keys"};
     static const char *const prime[] = {
-        "fov", "weapon_fov", "skippable_cutscenes", "gyro", "crosshair", "discord_status",
-        "completion_hidden", "mouse_aim", "mouse_sens", "mouse_invert", "mouse_flick_jump", "keyboard_only",
+        "fov", "weapon_fov", "skippable_cutscenes", "gyro", "crosshair", "completion_hidden",
+        "mouse_aim", "mouse_sens", "mouse_invert", "mouse_flick_jump", "keyboard_only",
         "key_turn_ease", "flick_stick", "legacy_sticks", "swap_map_sticks", "invert_map_x", "invert_map_y",
         "hint_seconds", "hint_on_l3", "infinite_energy", "infinite_missiles", "infinite_power_bombs", "unlock_hard",
         "wiimote", "wiimote_area", "wiimote_smooth", "gamecube_layout", "suit_colors", "suit_helmet", "suit_armor",

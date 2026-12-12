@@ -71,6 +71,8 @@ TTYDRecomp is in its early days, and the work goes on. Download it from
   their sets that way). Ones earned before logging in, or offline, go when the server can be reached. While you're
   logged in, the tab and the popups show the set's own names and descriptions. Only a login token is kept, in
   `retroachievements.txt` next to the `save` folder, not your password
+- Discord status: your Discord profile shows where Mario is, the story's chapter and how long you've played, while the
+  Discord app is running on the same computer (F1 menu, Gameplay tab: Discord status; on by default)
 - A start screen that sets the game up from your own files and checks for updates, installing them in place
 - Report a bug from inside TTYDRecomp (F1 menu: Report a bug): your answers and the log go to
   [Issues](https://github.com/gminustwo/ttydrecomp/issues) under your own GitHub account
