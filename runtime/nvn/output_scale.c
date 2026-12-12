@@ -5,7 +5,8 @@
 //   Match display  render at the window's own pixel size (default): a 4K window renders 3840 x 2160
 //   900p .. 8K     that many lines (RES_FIXED, g_settings.res_lines; wide windows keep their shape); more than the
 //                  window is drawn into it smaller (supersampling); capped to the GPU's 16384-pixel texture limit
-//   .75x / .50x / .25x  of Match display (scaled up to the window - with AMD FSR 1 when chosen)
+//   .75x / .50x / .25x  of Match display (scaled up to the window - with AMD FSR 1 when chosen; with DLSS or FSR 3 / 4
+//                  the 3D alone: OutScale.scene)
 //   Dynamic        Match display, lowered in steps while the GPU can't hold 60 fps and raised again when it can
 //                  (each change reallocates the render targets: a short hitch, so it changes rarely, with hysteresis)
 // Test overrides: LARECOMP_SCALE=<f> (render height = the game's x f), LARECOMP_WIDE_TEST=<f> (forced shape).
@@ -89,13 +90,22 @@ void output_scale(double dw, double dh, double bw, double bh, bool reshape_allow
         else if (mode == RES_Q50) h *= 0.5;
     }
     h = fmax(h, 0.1);  // (.25x of a small window)
+    // With a temporal upscaler (DLSS, FSR 3 / 4: exec.c tu_composite) a resolution below the window's is the 3D's alone:
+    // the picture, and the 2D the game draws over the upscaled 3D, have the window's. (A third at the least: what those
+    // upscalers take)
+    extern bool renderer_temporal_split(void);
+    o->scene = 1;
+    if (renderer_temporal_split()) {
+        double match = reshape ? dh / bh : fit;
+        if (h < match * 0.995) o->scene = fmax(h / match, 1 / 3.0), h = match;
+    }
     double sx = h * shape, sy = h;
     double cap = fmin(MAX_TEX / (bw * sx), MAX_TEX / (bh * sy));
     if (cap < 1.0) { sx *= cap; sy *= cap; }
     o->sx = sx; o->sy = sy; o->shape = shape;
     g_shape = shape;
     g_img_aspect = bw / bh;
-    g_render_w = round(bw * sx); g_render_h = round(bh * sy);
+    g_render_w = round(bw * sx * o->scene); g_render_h = round(bh * sy * o->scene);
     // where the image goes in the window: fills it when reshaped, else a fitted box of the game's shape
     if (reshape) { o->vw = dw; o->vh = dh; }
     else { o->vw = bw * fit; o->vh = bh * fit; }

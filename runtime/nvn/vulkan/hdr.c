@@ -352,7 +352,7 @@ void vk_hdr_shot_check(const VkSpan *s, uint32_t w, uint32_t h) {
 // more saturation at most - P3 is wider between hues - and in a jungle scene changed almost nothing; DCI-P3's
 // primaries at 100% were too little to notice on the user's HDR TV, 2026-11-14.) The scene only: the
 // HUD and visor draw on it afterwards with their own colors. Past BT.709 is a channel below 0 in the game's RGBA16F
-// targets; SMAA / FSR / DLSS take a BT.2020 PQ copy, and the output keeps it (shaders.c).
+// targets; SMAA / FSR 1 take a BT.2020 PQ copy, and the output keeps it (shaders.c).
 // Last, HUD brightness's scale for the world (rscale[64].y; 0 = none): the image's 1.0 is the HUD's white then.
 static const char k_tm_funcs[] =
     "float pr_srgb(float y) { return y <= 0.04045f ? y / 12.92f : pow((y + 0.055f) / 1.055f, 2.4f); }\n"

@@ -33,7 +33,7 @@ enum { N_RES_LINES = 5 };
 extern const int g_res_lines[N_RES_LINES];
 extern const char *const g_res_names[N_RES_LINES];
 // (1: LAS Recomp's MetalFX.) AMD FSR 3 / FSR 4 (runtime/nvn/fsr.h): temporal, where AMD's runtime runs them (else FSR 4
-// -> FSR 3 -> FSR 1); FSR 1 also scales the frames they can't take (menus, movies)
+// -> FSR 3 -> FSR 1), on the 3D alone (nvn/vulkan/exec.c tu_composite)
 enum { UPSCALE_BILINEAR = 0, UPSCALE_FSR1 = 2 /* AMD FSR 1 */, UPSCALE_FSR3 = 3, UPSCALE_FSR4 = 4,
        // (Eden's other Window Adapting Filters: exec.c post_resample - for scaling up and for supersampling down)
        UPSCALE_NEAREST = 5, UPSCALE_BICUBIC = 6, UPSCALE_ZERO_TANGENT = 7, UPSCALE_BSPLINE = 8, UPSCALE_MITCHELL = 9,

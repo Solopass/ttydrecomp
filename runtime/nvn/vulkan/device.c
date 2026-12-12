@@ -1011,6 +1011,7 @@ void vk_save_png(const char *path, const uint8_t *rgba, uint32_t w, uint32_t h) 
 extern void vk_present_draw(VkCommandBuffer cb, TexBackend *b, float vx, float vy, float vw, float vh, const float pv[8]);
 void renderer_submit(void);
 void renderer_set_scale(float sx, float sy);
+void renderer_set_scene_ratio(float r);
 uint64_t renderer_present_count(void);
 void renderer_save_texture_tex(TexBackend *b, const char *path);
 
@@ -1091,6 +1092,7 @@ void backend_present(NvnTexture *t) {
             pdw = dw, pdh = dh, psx = sx, psy = sy, pbw = t->width, pbh = t->height;
         }
         renderer_set_scale((float)sx, (float)sy);
+        renderer_set_scene_ratio((float)os.scene);
         {
             const float r[4] = {(float)(vx / dw), (float)(vy / dh), (float)(vw / dw), (float)(vh / dh)};
             for (int i = 0; i < 4; i++) {

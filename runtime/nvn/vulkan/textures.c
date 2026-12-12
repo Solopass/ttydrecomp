@@ -224,9 +224,28 @@ static float scene_stretch(const NvnTexture *t) {
     return 1;
 }
 
+// The 3D's targets smaller than the picture (1: the same), while a temporal upscaler brings them to its size
+// (output_scale.c; exec.c tu_composite). They're the ones stretched above; with a game resolution of Fl4sh's, where the
+// game image is as big, those of the 3D's size (or half of it) that aren't the image, or its depth, the upscaler's output
+// goes into
+static float g_scene_ratio = 1;
+// The 3D's textures then at the levels the picture's size asks for, not the smaller 3D's: a bias on the game's samplers
+// (in quarters of a level: each change makes them anew)
+static float g_lod_bias;
+static bool g_lod_bias_off;  // (vk_sampler_no_bias)
+float vk_lod_bias(void) { return g_lod_bias; }
+void renderer_set_scene_ratio(float r) { g_scene_ratio = r; g_lod_bias = r < 1 ? roundf(log2f(r) * 4) / 4 : 0; }
+static float scene_ratio(const NvnTexture *t, const TexBackend *b) {
+    extern void renderer_scene_size(uint32_t *w, uint32_t *h);
+    if (g_scene_ratio == 1 || b->picture || b->presented) return 1;
+    uint32_t w, h;
+    renderer_scene_size(&w, &h);
+    return scene_stretch(t) != 1 || (t->width == w && t->height == h) || (t->width * 2 == w && t->height * 2 == h) ? g_scene_ratio : 1;
+}
+
 // A scalable texture's size over the game's
-static void target_scale(const NvnTexture *t, float *sx, float *sy) {
-    float k = scene_stretch(t);
+static void target_scale(const NvnTexture *t, const TexBackend *b, float *sx, float *sy) {
+    float k = scene_stretch(t) * scene_ratio(t, b);
     *sx = g_rs_x * k, *sy = g_rs_y * k;
 }
 
@@ -351,7 +370,7 @@ _Atomic uint64_t vk_tex_bytes[3];
 static void create_image(NvnTexture *t, TexBackend *b, bool render) {
     VkFmt mf = fmt_of(t->format);
     b->sx = b->sy = 1;
-    if (b->scalable) target_scale(t, &b->sx, &b->sy);
+    if (b->scalable) target_scale(t, b, &b->sx, &b->sy);
     uint32_t tw = t->width ? t->width : 1, th = t->height ? t->height : 1;
     if (b->scalable) {
         tw = (uint32_t)lroundf(tw * b->sx); th = (uint32_t)lroundf(th * b->sy);
@@ -566,7 +585,7 @@ static TexBackend *tex_backend_for(NvnTexture *t, bool gpu_write) {
     if (b) {
         // output resolution changed, or HDR output turned on or off: reallocate
         float sx = 1, sy = 1;
-        if (b->scalable) target_scale(t, &sx, &sy);
+        if (b->scalable) target_scale(t, b, &sx, &sy);
         if (b->scalable && (b->sx != sx || b->sy != sy || b->hdr != hdr_target(t, b))) {
             if (b->hdr != hdr_target(t, b))
                 LOG("[hdr] frame %llu: %p %ux%u f%#x made %s\n", (unsigned long long)renderer_present_count(), (void *)t,
@@ -1774,6 +1793,8 @@ VkSampler vk_sampler(NvnSamplerDesc *d) {
         if (aniso >= 0) gen++;
         aniso = a;
     }
+    static float bias;
+    if (bias != g_lod_bias) bias = g_lod_bias, gen++;
     if (d->backend && d->backend_gen == gen) return (VkSampler)d->backend;
     VkSamplerCreateInfo si = {.sType = VK_STRUCTURE_TYPE_SAMPLER_CREATE_INFO};
     si.magFilter = d->mag_filter == 1 ? VK_FILTER_LINEAR : VK_FILTER_NEAREST;
@@ -1799,7 +1820,7 @@ VkSampler vk_sampler(NvnSamplerDesc *d) {
     si.maxLod = d->lod_max > 1000 ? VK_LOD_CLAMP_NONE : d->lod_max;
     if (mf <= 1) si.maxLod = si.minLod + 0.25f;  // not mipmapped: stay on the base level
     if (si.maxLod < si.minLod) si.maxLod = si.minLod;
-    si.mipLodBias = d->lod_bias;
+    si.mipLodBias = d->lod_bias + (mf > 1 && !d->compare_mode && !g_lod_bias_off ? bias : 0);
     if (d->max_aniso > 1) { si.anisotropyEnable = VK_TRUE; si.maxAnisotropy = fminf(d->max_aniso, 16); }
     // forced: a linear minifying filter between mips (3: linear, mip nearest; 5: trilinear), linear magnification
     if (a > 1 && (mf == 3 || mf == 5) && si.magFilter == VK_FILTER_LINEAR && !d->compare_mode && a > si.maxAnisotropy) {
@@ -1853,7 +1874,9 @@ VkSampler vk_sampler_no_bias(NvnSamplerDesc *d) {
     NvnSamplerDesc t = *d;
     t.lod_bias = 0.0f;
     t.backend = d->backend_lod, t.backend_gen = d->backend_lod_gen;
+    g_lod_bias_off = true;
     VkSampler s = vk_sampler(&t);
+    g_lod_bias_off = false;
     d->backend_lod = t.backend, d->backend_lod_gen = t.backend_gen;
     return s;
 }

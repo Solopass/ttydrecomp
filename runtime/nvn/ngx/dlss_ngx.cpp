@@ -218,7 +218,8 @@ void dlss_jitter(uint32_t in_w, uint32_t out_w, float *x, float *y) {
 bool dlss_evaluate(const DlssEval *e) {
     if (!g_ready) return false;
     VkCommandBuffer cb = (VkCommandBuffer)e->cmd;
-    int flags = NVSDK_NGX_DLSS_Feature_Flags_MVLowRes | NVSDK_NGX_DLSS_Feature_Flags_AutoExposure |
+    // (IsHDR: the colors are linear light - exec.c tu_composite takes the 3D before the game's sRGB curve)
+    int flags = NVSDK_NGX_DLSS_Feature_Flags_MVLowRes | NVSDK_NGX_DLSS_Feature_Flags_AutoExposure | NVSDK_NGX_DLSS_Feature_Flags_IsHDR |
                 (e->depth_inverted ? NVSDK_NGX_DLSS_Feature_Flags_DepthInverted : 0);
     bool reset = e->reset;
     if (!g_feature || g_in_w != e->in_w || g_in_h != e->in_h || g_out_w != e->out_w || g_out_h != e->out_h || g_flags != flags) {

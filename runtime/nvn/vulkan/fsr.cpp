@@ -44,6 +44,7 @@ struct Version { bool have; uint64_t id; char name[32]; } g_ver[2];  // [0] FSR 
 ffxContext g_ctx;
 int g_major;
 uint32_t g_in_w, g_in_h, g_out_w, g_out_h, g_flags;
+float g_near = 1, g_far = 1000, g_fovy = 0.436f;  // (fsr_camera)
 bool g_failed;  // the last creation with these parameters failed: not tried every frame
 LARGE_INTEGER g_last_t, g_freq;
 
@@ -216,14 +217,16 @@ void fsr_jitter(uint32_t in_w, uint32_t out_w, float *x, float *y) {
     *y = halton(i, 3) - 0.5f;
 }
 
-bool fsr_evaluate(int major, const DlssEval *e, int color_space, void *reactive, uint32_t reactive_format) {
+void fsr_camera(float znear, float zfar, float fovy) { g_near = znear; g_far = zfar; g_fovy = fovy; }
+
+bool fsr_evaluate(int major, const DlssEval *e, int color_space) {
     if (!fsr_available(major) || !g_dc.vkDevice) return false;
     static int cs_ov = -2;  // (LARECOMP_FSR_COLOR=0 linear / 1 sRGB / 2 PQ: what FSR is told the colors are, for tests)
     if (cs_ov == -2) cs_ov = getenv("LARECOMP_FSR_COLOR") ? atoi(getenv("LARECOMP_FSR_COLOR")) : -1;
     if (cs_ov >= 0) color_space = cs_ov;
     // (the colors are 0..1 - sRGB-encoded bytes, or PQ in an HDR frame - but for a float image of linear light)
     uint32_t flags = (e->depth_inverted ? FFX_UPSCALE_ENABLE_DEPTH_INVERTED : 0) |
-                     (color_space ? FFX_UPSCALE_ENABLE_NON_LINEAR_COLORSPACE : FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE);
+                     (color_space == 3 ? 0 : color_space ? FFX_UPSCALE_ENABLE_NON_LINEAR_COLORSPACE : FFX_UPSCALE_ENABLE_HIGH_DYNAMIC_RANGE);
     bool reset = e->reset;
     if (!g_ctx || g_major != major || g_in_w != e->in_w || g_in_h != e->in_h || g_out_w != e->out_w || g_out_h != e->out_h ||
         g_flags != flags) {
@@ -285,9 +288,8 @@ bool fsr_evaluate(int major, const DlssEval *e, int color_space, void *reactive,
     d.depth = image(e->depth_image, e->depth_format, e->in_w, e->in_h, FFX_API_RESOURCE_USAGE_READ_ONLY, st);
     d.motionVectors = image(e->mv_image, e->mv_format, e->in_w, e->in_h, FFX_API_RESOURCE_USAGE_READ_ONLY, st);
     d.output = image(e->out_image, e->out_format, e->out_w, e->out_h, FFX_API_RESOURCE_USAGE_UAV, st);
-    if (reactive) d.reactive = image(reactive, reactive_format, e->in_w, e->in_h, FFX_API_RESOURCE_USAGE_READ_ONLY, st);
     d.jitterOffset = {e->jitter_x, e->jitter_y};
-    d.motionVectorScale = {1.0f, 1.0f};  // (in pixels: the camera's, exec.c dlss_mv)
+    d.motionVectorScale = {1.0f, 1.0f};  // (in pixels: exec.c tu_composite)
     d.renderSize = {e->in_w, e->in_h};
     d.upscaleSize = {e->out_w, e->out_h};
     d.enableSharpening = true;
@@ -295,12 +297,12 @@ bool fsr_evaluate(int major, const DlssEval *e, int color_space, void *reactive,
     d.frameTimeDelta = ms;
     d.preExposure = 1.0f;
     d.reset = reset;
-    // Metroid Prime's first-person camera: near 0.2, far 750 (in meters), 55 degrees up and down (FSR orders near and
-    // far itself; DEPTH_INVERTED says which end of the depth range is near)
-    d.cameraNear = 0.2f;
-    d.cameraFar = 750.0f;
-    d.cameraFovAngleVertical = 55.0f * 3.14159265f / 180.0f;
-    d.viewSpaceToMetersFactor = 1.0f;
+    // The 3D's camera (FSR orders near and far itself; DEPTH_INVERTED says which end of the depth range is near). The
+    // game's units: Mario is about 12 tall, so some 0.12 m each
+    d.cameraNear = g_near;
+    d.cameraFar = g_far;
+    d.cameraFovAngleVertical = g_fovy;
+    d.viewSpaceToMetersFactor = 0.12f;
     d.flags = color_space == 2 ? FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_PQ : color_space == 1 ? FFX_UPSCALE_FLAG_NON_LINEAR_COLOR_SRGB : 0;
     ffxReturnCode_t rc = R.dispatch(&g_ctx, &d.header);
     if (rc != FFX_API_RETURN_OK) {
@@ -323,6 +325,7 @@ bool fsr_wants_device_features(void) { return false; }
 void fsr_init(void *, void *, void *, void *) {}
 void fsr_shutdown(void) {}
 void fsr_jitter(uint32_t, uint32_t, float *x, float *y) { *x = *y = 0; }
-bool fsr_evaluate(int, const DlssEval *, int, void *, uint32_t) { return false; }
+bool fsr_evaluate(int, const DlssEval *, int) { return false; }
+void fsr_camera(float, float, float) {}
 
 #endif
