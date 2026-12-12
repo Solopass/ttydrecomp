@@ -131,6 +131,7 @@ typedef struct {
     bool skip_cutscenes;     // Gameplay: + skips the scenes the game doesn't skip itself, run to their end out of sight
                              // (runtime/hle/skip.c)
     bool easy_superguard;    // Gameplay: a guard counts as a Superguard (Easy Superguard)
+    int run_fast;            // Gameplay: holding Y runs faster, percent of Mario's speed: 100 (off), 150 or 200
     bool cheat_999;          // Cheats: 999 coins, BP, Star Pieces and Pianta coins, 99 Star Points and Shine Sprites
     bool vsync;          // no tearing: vsync_mode isn't VSYNC_IMMEDIATE (kept in step with it)
     int vsync_mode;      // VSYNC_*: the present mode (runtime/nvn/vulkan/device.c present_mode)

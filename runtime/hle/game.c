@@ -387,6 +387,7 @@ void game_pace_present(Cpu *c, int interval) {
     }
     atmo_cheats_frame();
     cheat_999();
+    { extern void run_fast_frame(void); run_fast_frame(); }  // (holding Y runs faster: runtime/hle/runfast.c)
     area_frame();
     { extern void achievements_ttyd_frame(void); achievements_ttyd_frame(); }  // (runtime/hle/achievements.c)
     extern void skip_frame(Cpu *c);  // (cutscene skipping: runtime/hle/skip.c)
