@@ -135,6 +135,18 @@
       "defaults": {"fast_text": "0"}
     },
     {
+      "id": "run_fast",
+      "label": "Hold Y to run faster",
+      "group": "Gameplay",
+      "help": "Mario walks and runs faster while Y is held.",
+      "choices": [
+        {"label": "Off", "set": {"run_fast": "100"}},
+        {"label": "1.5x", "set": {"run_fast": "150"}},
+        {"label": "2x", "set": {"run_fast": "200"}}
+      ],
+      "defaults": {"run_fast": "100"}
+    },
+    {
       "id": "easy_superguard",
       "label": "Easy Superguard",
       "group": "Gameplay",
