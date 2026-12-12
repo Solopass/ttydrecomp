@@ -217,8 +217,11 @@ static bool tex_scalable(const NvnTexture *t) {
 static float scene_stretch(const NvnTexture *t) {
     static int off = -1;
     if (off < 0) off = getenv("LARECOMP_3D_900P") != NULL;
-    if (off || !((t->width == 1600 && t->height == 900) || (t->width == 1536 && t->height == 864))) return 1;
-    return 1920.0f / (float)t->width;
+    if (off) return 1;
+    if ((t->width == 1600 && t->height == 900) || (t->width == 1536 && t->height == 864)) return 1920.0f / (float)t->width;
+    // (its half-size steps too, so they stay half of it)
+    if ((t->width == 800 && t->height == 450) || (t->width == 768 && t->height == 432)) return 960.0f / (float)t->width;
+    return 1;
 }
 
 // A scalable texture's size over the game's
