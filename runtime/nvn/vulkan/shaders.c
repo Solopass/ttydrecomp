@@ -753,7 +753,10 @@ static const char *builtin_src(const char *name, int *stage) {
                "  o = vec4(c, 1.0);\n"
                "}\n";
     }
-    // The overlay menu's image (premultiplied, sRGB-encoded, the window's size) over the composite at paper white
+    // The overlay menu's image (premultiplied, sRGB-encoded, the window's size) over the composite at paper white. Without
+    // HDR it is blended in sRGB values: c + (1 - a) * what's under it. In linear light that is about the color as it is on
+    // black, over what's under it times (1 - a) to the curve's power - times (1 - a) itself, a lamp brighter than white
+    // shone through the menu's panels
     if (!strcmp(name, "hdr_ui.frag")) {
         *stage = STAGE_FRAGMENT;
         return "#version 450\n"
@@ -761,7 +764,7 @@ static const char *builtin_src(const char *name, int *stage) {
                "layout(location = 0) out vec4 o;\n" HDR_FUNCS
                "void main() {\n"
                "  vec4 u = texelFetch(t, ivec2(gl_FragCoord.xy), 0);\n"
-               "  o = u.a > 0.0 ? vec4(srgb_dec(clamp(u.rgb / u.a, 0.0, 1.0)) * u.a, u.a) : vec4(0.0);\n"
+               "  o = vec4(srgb_dec(clamp(u.rgb, 0.0, 1.0)), 1.0 - pow(1.0 - clamp(u.a, 0.0, 1.0), 2.4));\n"
                "}\n";
     }
     // The composite into the HDR swapchain. m.x: 1 scRGB (linear BT.709, 1.0 = 80 nits), 2 HDR10 (BT.2020, PQ),

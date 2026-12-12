@@ -177,15 +177,14 @@ static bool format_supports(VkFormat f, VkFormatFeatureFlags want) {
 static float g_rs_x = 1, g_rs_y = 1;
 void renderer_set_scale(float sx, float sy) { g_rs_x = sx; g_rs_y = sy; }
 
-// HDR output (hdr.c), set at each present like the scale: the game's full-size 8-bit sRGB render targets - the one
-// it tonemaps into and draws its visor, anti-aliasing and HUD on, which it presents, and its anti-aliasing's copy -
-// are RGBA16F instead, so the tonemapper's highlights past 1 survive to the present. Both hold linear light (an sRGB
-// target's shaders write linear values, and blending is linear), so nothing else changes. The smaller ones (the
-// half-size average of the picture the visor glass dims by) stay as they are.
+// HDR output (hdr.c), set at each present like the scale: the targets the picture goes through from the game's tone curve
+// on (hdr_pic: exec.c hdr_note_pass) - the tone-mapped 3D, the game image its 2D is drawn on, the images it presents, the
+// pause screen's snapshots - are RGBA16F instead of 8 or 10 bits a channel, so highlights past 1 survive to the present.
 static bool g_hdr_targets;
 void renderer_set_hdr(bool on) { g_hdr_targets = on; }
+bool renderer_hdr_targets(void) { return g_hdr_targets; }
 static bool hdr_target(const NvnTexture *t, const TexBackend *b) {
-    return g_hdr_targets && b->scalable && t->format == 0x38 && t->width >= 1280 && t->samples <= 1 && t->levels <= 1;
+    return g_hdr_targets && b->hdr_pic && t->samples <= 1 && t->levels <= 1;
 }
 uint64_t renderer_present_count(void);
 
@@ -586,12 +585,25 @@ static TexBackend *tex_backend_for(NvnTexture *t, bool gpu_write) {
         // output resolution changed, or HDR output turned on or off: reallocate
         float sx = 1, sy = 1;
         if (b->scalable) target_scale(t, b, &sx, &sy);
-        if (b->scalable && (b->sx != sx || b->sy != sy || b->hdr != hdr_target(t, b))) {
+        if ((b->scalable && (b->sx != sx || b->sy != sy)) || b->hdr != hdr_target(t, b)) {
             if (b->hdr != hdr_target(t, b))
                 LOG("[hdr] frame %llu: %p %ux%u f%#x made %s\n", (unsigned long long)renderer_present_count(), (void *)t,
-                    t->width, t->height, t->format, b->hdr ? "RGBA8 again" : "RGBA16F");
-            destroy_image(b);
+                    t->width, t->height, t->format, b->hdr ? "as the game has it again" : "RGBA16F");
+            // (HDR turned on or off, or a picture found to be one of those: what it holds goes along - the pause screen's
+            // snapshot is drawn once and kept)
+            VkImage old = b->hdr != hdr_target(t, b) && b->image && b->samples == 1 ? b->image : VK_NULL_HANDLE;
+            uint32_t ow = b->width, oh = b->height;
+            destroy_image(b);  // (the old image lives until the submissions that may use it are done)
             create_image(t, b, true);
+            if (old) {
+                VkCommandBuffer cb = vk_upload_cmd();
+                VkImageBlit bl = {.srcSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1}, .srcOffsets = {{0, 0, 0}, {(int32_t)ow, (int32_t)oh, 1}},
+                                  .dstSubresource = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 0, 1},
+                                  .dstOffsets = {{0, 0, 0}, {(int32_t)b->width, (int32_t)b->height, 1}}};
+                vk_full_barrier(cb);
+                vkCmdBlitImage(cb, old, VK_IMAGE_LAYOUT_GENERAL, b->image, VK_IMAGE_LAYOUT_GENERAL, 1, &bl, VK_FILTER_LINEAR);
+                vk_full_barrier(cb);
+            }
         }
         return b;
     }
