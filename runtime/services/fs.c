@@ -559,7 +559,11 @@ static ssize_t romfs_read(uint8_t *dst, uint64_t size, uint64_t off) {
                 if (ov[i].fd < 0) ov[i].fd = open(ov[i].path, O_RDONLY);
                 r = in < ov[i].size ? pread(ov[i].fd, dst + done, n < ov[i].size - in ? n : ov[i].size - in, (off_t)in) : 0;
             }
-            if (r < 0) r = 0;
+            if (r < 0) {
+                static int nlog;
+                if (nlog < 20) nlog++, LOG("[fs] can't read the mod file %s: %s\n", ov[i].path, strerror(errno));
+                r = 0;
+            }
             if ((uint64_t)r < n) memset(dst + done + r, 0, n - r);
         } else {
             if (o + n > ov[0].start) n = ov[0].start - o;

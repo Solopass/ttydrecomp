@@ -126,7 +126,10 @@ typedef struct {
     bool mod_light_fix;      // (settings file only) Lighting Fix V3's code without its files: comes on with the mod's
                              // folder in mods/ instead (runtime/hle/game.c known_patches)
     bool color_filter;       // Video: the game's color filter (off: Disabled Color Filter)
-    bool sharpening;         // Video: the game's sharpening filter (off: Disabled Sharpening Filter)
+    bool sharpening;         // Video: the game's sharpening filter (off, the default: Disabled Sharpening Filter). Saved as
+                             // game_sharpening: "sharpening" was on by default, from when the game's 3D was stretched
+    bool fine_lighting;      // Video: lighting worked out at up to twice the game's resolution (exec.c
+                             // compute_runs_per_side)
     bool fast_text;          // Gameplay: Faster text, skippable (Faster Text Speed; on by itself at 60 FPS)
     bool skip_cutscenes;     // Gameplay: + skips the scenes the game doesn't skip itself, run to their end out of sight
                              // (runtime/hle/skip.c)

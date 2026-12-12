@@ -659,9 +659,14 @@ static void tab_display(void) {
     opt_toggle("Color filter", &g_settings.color_filter, true,
                "The game's own color filter over the picture. Off: Fl4sh's Disabled Color Filter - the colors as "
                "drawn, without the filter's tint.");
-    opt_toggle("Sharpening filter", &g_settings.sharpening, true,
-               "The game's own sharpening of the picture. Off: Fl4sh's Disabled Sharpening Filter - softer, without "
-               "the sharpening's halos.");
+    opt_toggle("Sharpening filter", &g_settings.sharpening, false,
+               "The game's own sharpening of the picture, made to crisp up the Switch's stretched 1600 x 900 3D. Here "
+               "the 3D is drawn at the picture's full resolution, where it hardens outlines into jagged steps, so it is "
+               "off (Fl4sh's Disabled Sharpening Filter). On: the game's look on the Switch.");
+    opt_toggle("Fine lighting", &g_settings.fine_lighting, true,
+               "Works out the game's lighting at up to twice the Switch's resolution each way, so lit edges follow the "
+               "shapes instead of stepping along in the Switch's larger pixels. Costs some graphics card time above "
+               "900 lines: turn it off if the frame rate drops. Not used on integrated graphics (the Steam Deck's).");
     opt_section("Rendering");
     opt_slider("Gamma", &g_settings.gamma, GAMMA_MIN, GAMMA_MAX, 0.01f, 1.0f, "%.2f",
                "The picture's brightness curve. Above 1.00: the middle tones darker; below: lighter. Black and white "
@@ -802,7 +807,7 @@ static void tab_display(void) {
         settings_steam_deck_preset(DECK_PERFORMANCE);
     if (opt_button("Preset: Quality",
                    "Sets the options above for the sharpest picture on a Steam Deck: 60 fps, the game rendered at "
-                   "1080p and drawn smaller onto the screen (supersampling: finer detail, steadier edges), SMAA "
+                   "900p and drawn smaller onto the screen (supersampling: finer detail, steadier edges), SMAA "
                    "anti-aliasing, 16x texture filtering.",
                    settings_steam_deck_preset_is(DECK_QUALITY) ? "In use" : ""))
         settings_steam_deck_preset(DECK_QUALITY);

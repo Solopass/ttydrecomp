@@ -37,8 +37,8 @@ TTYDRecomp is in its early days, and the work goes on. Download it from
 - 30 fps (the game's own), 60 fps (Fl4sh's 60 FPS mod, built in: the game itself runs at 60 frames a second at its
   normal speed), or 90, 120 and 144 fps for fast displays (F1 menu, Video tab: Frame rate)
 - The game's own resolution raised (Fl4sh's resolution mods, built in: 720p, 1080p, 1440p, 3440x1440 or 4K), plus an
-  internal resolution that scales the whole picture, with scaling filters, anti-aliasing, V-Sync choices and a Gamma
-  setting
+  internal resolution that scales the whole picture, its 3D drawn at full size instead of the Switch's stretched
+  1600x900, with finer lighting (an option), scaling filters, anti-aliasing, V-Sync choices and a Gamma setting
 - Any aspect ratio: on a screen wider than 16:9 (21:9, 32:9) the world fills it at the sides, and on a taller one
   (the Steam Deck's 16:10) above and below, instead of black bars. The HUD keeps its proportions with its corner
   pieces out at the screen's edges, or is stretched with the picture if you prefer; the pause screen can stretch or
@@ -112,7 +112,7 @@ settings (`user/ttydrecomp.ini`) and logs (`user/logs/`).
 3. To play from Steam (and the Deck's Game Mode): Games -> Add a Non-Steam Game to My Library -> Browse (set the file
    type to "All Files") -> the AppImage.
 4. On a Steam Deck, the Video tab's "Steam Deck" section has two presets: **Performance** (60 fps at the screen's
-   resolution; the one a first start picks) and **Quality** (60 fps, rendered at 1080p for a sharper picture, SMAA).
+   resolution; the one a first start picks) and **Quality** (60 fps, rendered at 900p for a sharper picture, SMAA).
 
 Everything it writes stays in the AppImage's folder, as on Windows (`extracted/` and `user/`); if that folder can't be
 written, `~/.local/share/ttydrecomp` instead. If the AppImage won't start with a FUSE error, install your
