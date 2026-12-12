@@ -111,7 +111,7 @@ settings (`user/ttydrecomp.ini`) and logs (`user/logs/`).
 3. To play from Steam (and the Deck's Game Mode): Games -> Add a Non-Steam Game to My Library -> Browse (set the file
    type to "All Files") -> the AppImage.
 4. On a Steam Deck, the Video tab's "Steam Deck" section has two presets: **Performance** (60 fps at the screen's
-   resolution; the one a first start picks) and **Quality** (60 fps, rendered at 1080p for a sharper picture, SMAA).
+   resolution; the one a first start picks) and **Quality** (60 fps, rendered at 900p for a sharper picture, SMAA).
 
 Everything it writes stays in the AppImage's folder, as on Windows (`extracted/` and `user/`); if that folder can't be
 written, `~/.local/share/ttydrecomp` instead. If the AppImage won't start with a FUSE error, install your

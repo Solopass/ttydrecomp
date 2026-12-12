@@ -209,6 +209,24 @@ static bool tex_scalable(const NvnTexture *t) {
     return a > 1.74f && a < 1.81f;
 }
 
+// Docked at the Switch's own game resolution, the game draws its 3D at 1600x900 (a light mode's 1536x864) and stretches it
+// 1.2 (1.25) times into its 1920x1080 picture. Scaled like the picture, the 3D got five sixths of the lines asked for -
+// at Match display on a 1440-line screen 1200, stretched to 1440: jagged outlines (issue #5). Its targets are drawn at
+// the picture's lines instead, so that stretch has nothing left to enlarge. (Fl4sh's game resolutions draw the 3D at the
+// picture's size themselves.) From bombasticbarry's OrigamiRecomp pull request #9. (test) LARECOMP_3D_900P=1: as before.
+static float scene_stretch(const NvnTexture *t) {
+    static int off = -1;
+    if (off < 0) off = getenv("LARECOMP_3D_900P") != NULL;
+    if (off || !((t->width == 1600 && t->height == 900) || (t->width == 1536 && t->height == 864))) return 1;
+    return 1920.0f / (float)t->width;
+}
+
+// A scalable texture's size over the game's
+static void target_scale(const NvnTexture *t, float *sx, float *sy) {
+    float k = scene_stretch(t);
+    *sx = g_rs_x * k, *sy = g_rs_y * k;
+}
+
 bool renderer_texture_first_write(NvnTexture *t) {
     TexBackend *b = t ? (TexBackend *)t->backend : NULL;
     uint64_t total_frames = renderer_present_count();
@@ -329,8 +347,8 @@ _Atomic uint64_t vk_tex_bytes[3];
 
 static void create_image(NvnTexture *t, TexBackend *b, bool render) {
     VkFmt mf = fmt_of(t->format);
-    b->sx = b->scalable ? g_rs_x : 1;
-    b->sy = b->scalable ? g_rs_y : 1;
+    b->sx = b->sy = 1;
+    if (b->scalable) target_scale(t, &b->sx, &b->sy);
     uint32_t tw = t->width ? t->width : 1, th = t->height ? t->height : 1;
     if (b->scalable) {
         tw = (uint32_t)lroundf(tw * b->sx); th = (uint32_t)lroundf(th * b->sy);
@@ -544,7 +562,9 @@ static TexBackend *tex_backend_for(NvnTexture *t, bool gpu_write) {
     TexBackend *b = t->backend;
     if (b) {
         // output resolution changed, or HDR output turned on or off: reallocate
-        if (b->scalable && (b->sx != g_rs_x || b->sy != g_rs_y || b->hdr != hdr_target(t, b))) {
+        float sx = 1, sy = 1;
+        if (b->scalable) target_scale(t, &sx, &sy);
+        if (b->scalable && (b->sx != sx || b->sy != sy || b->hdr != hdr_target(t, b))) {
             if (b->hdr != hdr_target(t, b))
                 LOG("[hdr] frame %llu: %p %ux%u f%#x made %s\n", (unsigned long long)renderer_present_count(), (void *)t,
                     t->width, t->height, t->format, b->hdr ? "RGBA8 again" : "RGBA16F");
