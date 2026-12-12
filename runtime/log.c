@@ -271,6 +271,20 @@ static void emit_line(const char *s, size_t n) {
 }
 
 #define SYNC_MARK "\001log-sync "  // (sync_writer: a line of its own, neither written nor passed on)
+static char g_last_fatal[400];  // (the writer's, until log_crash_sync: log_last_fatal)
+static void keep_fatal(const char *s, size_t n) {
+    size_t k = 0;
+    for (size_t i = 0; i < n && k + strlen(g_home_as) + 1 < sizeof g_last_fatal;) {
+        const size_t h = home_at(s + i, n - i);
+        if (h) {
+            memcpy(g_last_fatal + k, g_home_as, strlen(g_home_as));
+            k += strlen(g_home_as), i += h;
+        } else g_last_fatal[k++] = s[i++];
+    }
+    g_last_fatal[k] = 0;
+}
+const char *log_last_fatal(void) { return g_last_fatal; }
+
 static void line_done(const char *s, size_t n) {
     if (n > sizeof SYNC_MARK - 1 && !memcmp(s, SYNC_MARK, sizeof SYNC_MARK - 1)) {
         // The lines before the mark are in the file before the mark counts as reached: the thread waiting for it
@@ -281,6 +295,7 @@ static void line_done(const char *s, size_t n) {
         g_sync_seen = (unsigned)strtoul(s + sizeof SYNC_MARK - 1, NULL, 10);
         return;
     }
+    if (n > 7 && !memcmp(s, "FATAL: ", 7)) keep_fatal(s + 7, n - 7);
     tee_put(s, n);
     tee_put("\n", 1);
     emit_line(s, n);

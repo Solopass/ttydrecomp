@@ -110,19 +110,20 @@ static int res_snap(int lines) {
     return best;
 }
 
-// The game's own text languages, as the Switch codes them: the game picks its text and region from the language it
-// reads back (runtime/services/am.c; its table: COsContext::COsContext). That table also knows Portuguese, Russian
-// and "zh-TW" (the Switch's older Taiwanese, a language of its own there), but the game has no text for them: told
-// either of the last two it crashed building the HUD (CHudVisorBeamMenuMP1, its visor menu's text pane not there;
-// issue #21). Its Traditional Chinese is "zh-Hant". A console only ever reports one of the game's own languages
-// (GetDesiredLanguage chooses among them), so these are the ones offered: each loads a save.
-const char *const g_language_codes[N_LANGUAGES] = {"auto", "ja", "en-US", "es", "fr", "de", "it", "nl", "ko",
-                                                   "zh-CN", "zh-Hant"};
-const char *const g_language_names[N_LANGUAGES] = {"Auto", "Japanese", "English", "Spanish", "French", "German",
-                                                   "Italian", "Dutch", "Korean", "Chinese (Simplified)",
-                                                   "Chinese (Traditional)"};
+// The game's own text languages, as the Switch codes them: the game picks its text from the language it reads back
+// (runtime/services/am.c). Its table (main 0x7000ebd4d8) gives each of the Switch's language numbers a folder of
+// romfs/msg: "es-419" US_Spanish, "fr-CA" US_French, "en-GB" EU_English, beside "es" EU_Spanish, "fr" EU_French and
+// "en-US" US_English_Final (issue #12: the first three weren't offered). Portuguese and Russian have no text of their
+// own there (EU_English), and "zh-TW" / "zh-Hans" are the folders of "zh-Hant" / "zh-CN" again: not offered.
+const char *const g_language_codes[N_LANGUAGES] = {"auto", "ja", "en-US", "en-GB", "es-419", "es", "fr-CA", "fr", "de",
+                                                   "it", "nl", "ko", "zh-CN", "zh-Hant"};
+const char *const g_language_names[N_LANGUAGES] = {"Auto", "Japanese", "English (US)", "English (UK)",
+                                                   "Spanish (Latin America)", "Spanish (Spain)", "French (Canada)",
+                                                   "French (France)", "German", "Italian", "Dutch", "Korean",
+                                                   "Chinese (Simplified)", "Chinese (Traditional)"};
 
-// LANG_AUTO: the host's own language (LANG=es_ES.UTF-8 -> es), en-US when it is none of the game's. Linux only:
+// LANG_AUTO: the host's own language (LANG=es_ES.UTF-8 -> es, es_MX -> es-419), en-US when it is none of the game's.
+// Linux only:
 // macOS / Windows apps get no locale variables from the system, so Auto is English there (pick one in settings).
 static const char *host_language(void) {
 #ifndef __linux__
@@ -137,6 +138,10 @@ static const char *host_language(void) {
     for (const char *p = e; *p && *p != '.' && *p != '@' && *p != '_' && n < sizeof l - 1; p++) l[n++] = *p;
     static const struct { const char *loc, *code; } map[] = {{"ja", "ja"}, {"ko", "ko"}, {"nl", "nl"}, {"de", "de"},
                                                              {"it", "it"}, {"fr", "fr"}, {"es", "es"}};
+    const char *region = e[n] == '_' ? e + n + 1 : "";  // (ES, MX, CA, ...)
+    if (!strcmp(l, "es") && *region && strncmp(region, "ES", 2)) return "es-419";
+    if (!strcmp(l, "fr") && !strncmp(region, "CA", 2)) return "fr-CA";
+    if (!strcmp(l, "en") && !strncmp(region, "GB", 2)) return "en-GB";
     for (size_t i = 0; i < sizeof map / sizeof *map; i++)
         if (!strcmp(l, map[i].loc)) return map[i].code;
     if (!strcmp(l, "zh")) return e[n] == '_' && (e[n + 1] == 'T' || e[n + 1] == 'H') ? "zh-Hant" : "zh-CN";  // (TW / HK)
@@ -196,7 +201,7 @@ const char *settings_language_name(void) {
     const char *c = settings_language();
     for (int i = 0; i < N_LANGUAGES; i++)
         if (!strcmp(c, g_language_codes[i])) return g_language_names[i];
-    return "English";
+    return "English (US)";
 }
 
 static void log_settings(bool all);
