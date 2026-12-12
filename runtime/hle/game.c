@@ -9,6 +9,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <pthread.h>
 
 #include "../hle.h"
 #include "../kernel.h"
@@ -24,7 +25,8 @@ int g_start_screen;  // runtime/ui/launcher.mm: the start screen is up - before 
 // entered by ("dmo_00", the title's demo) and stays so through its doors. Both found 2026-12-02 with LARECOMP_MEMSCAN
 // str: / ptr:. Not the files it reads: entering an area, the remake reads every room's collision and model (Glitz
 // Pit: tou_02 to tou_11 at once). Each change is a [state] line, with the region its name's first three letters stand
-// for (the GameCube game's map names: gor_01 is Rogueport's square). game_pace_present looks each frame.
+// for (gor_01 is Rogueport's square), named as the game does (msg/<language>/global.msbt menu_monosiri_*).
+// game_pace_present looks each frame.
 static char g_area[2][32] = {"-", "-"};
 static _Atomic int g_area_cur;
 const char *game_level_name(void) { return g_area[g_area_cur]; }
@@ -33,11 +35,13 @@ static const char *region_name(const char *map) {
     static const char *const regions[][2] = {
         {"aaa", "Mario's house"}, {"aji", "X-Naut Fortress"}, {"bom", "Fahr Outpost"}, {"dou", "Pirate's Grotto"},
         {"eki", "Riverside Station"}, {"gon", "Hooktail Castle"}, {"gor", "Rogueport"}, {"gra", "Twilight Trail"},
-        {"hei", "Petal Meadows"}, {"jin", "Creepy Steeple"}, {"jon", "Pit of 100 Trials"}, {"kpa", "Bowser"},
-        {"las", "Palace of Shadow"}, {"moo", "the Moon"}, {"mri", "the Great Tree"}, {"muj", "Keelhaul Key"},
-        {"nok", "Petalburg"}, {"pik", "Poshley Heights"}, {"rsh", "Excess Express"}, {"tik", "Rogueport Sewers"},
-        {"tou", "Glitz Pit"}, {"usu", "Twilight Town"}, {"win", "Boggly Woods"}, {"yuu", "Pianta Parlor"},
+        {"hei", "Petal Meadows"}, {"hom", "Riverside Station"}, {"jin", "Creepy Steeple"},
+        {"jon", "Pit of 100 Trials"}, {"kpa", "Playing as Bowser"}, {"las", "Palace of Shadow"}, {"moo", "The Moon"},
+        {"mri", "The Great Tree"}, {"muj", "Keelhaul Key"}, {"nok", "Petalburg"}, {"pik", "Poshley Heights"},
+        {"rsh", "Excess Express"}, {"tik", "Rogueport Underground"}, {"tou", "Glitz Pit"}, {"usu", "Twilight Town"},
+        {"win", "Boggly Woods"}, {"yuu", "Pianta Parlor"},
     };
+    if (!strcmp(map, "tou_00") || !strcmp(map, "tou_01")) return "Glitzville";  // (the town outside the Glitz Pit)
     for (unsigned i = 0; i < sizeof regions / sizeof regions[0]; i++)
         if (!strncmp(map, regions[i][0], 3) && map[3] == '_') return regions[i][1];
     return NULL;
@@ -84,25 +88,59 @@ static void area_frame(void) {
     LOG("[state] area %s%s%s%s\n", now, region ? " (" : "", region ? region : "", region ? ")" : "");
 }
 
-// Where the player is, for RetroAchievements' presence (runtime/retroach.c): the area's region and the story's chapter
-// ("Glitz Pit, Chapter 3"); false on the title screen and before a map is loaded
-bool game_presence(char *out, size_t cap) {
-    const char *map = game_level_name(), *region = region_name(map);
-    if (!strcmp(map, "-") || !strncmp(map, "dmo", 3)) return false;
+// Where the player is, in words: the area's region ("Glitz Pit", empty for a map without a name) and the story's
+// chapter ("Chapter 3"). For the Discord status and RetroAchievements' presence, which ask on threads of their own: the
+// game's thread reads them twice a second, since the game's memory goes away under any other thread when it reboots.
+static pthread_mutex_t g_place_lock = PTHREAD_MUTEX_INITIALIZER;
+static struct { bool in_game; char region[32], chapter[16]; } g_place;
+
+static void place_frame(void) {
+    static uint64_t next;
+    uint64_t now = plat_now_ns();
+    if (now < next) return;
+    next = now + 500000000ull;
     extern bool flags_story_step(char *out, size_t cap);  // (runtime/hle/gameflags.c: "STG3_31")
-    char step[64], chapter[32] = "";
-    if (flags_story_step(step, sizeof step) && !strncmp(step, "STG", 3) && step[3] >= '0' && step[3] <= '9') {
+    const char *map = game_level_name(), *region = region_name(map);
+    bool in_game = strcmp(map, "-") && strncmp(map, "dmo", 3);  // (dmo_00: the title screen)
+    char step[64], chapter[16] = "";
+    if (in_game && flags_story_step(step, sizeof step) && !strncmp(step, "STG", 3) && step[3] >= '0' &&
+        step[3] <= '9') {
         int c = step[3] - '0';
-        snprintf(chapter, sizeof chapter, "%s", c == 0 ? "Prologue" : c == 9 ? "Epilogue" : "");
-        if (!chapter[0]) snprintf(chapter, sizeof chapter, "Chapter %d", c);
+        if (c == 0 || c == 9) snprintf(chapter, sizeof chapter, "%s", c ? "Epilogue" : "Prologue");
+        else snprintf(chapter, sizeof chapter, "Chapter %d", c);
     }
-    snprintf(out, cap, "%s%s%s", region ? region : map, chapter[0] ? ", " : "", chapter);
+    pthread_mutex_lock(&g_place_lock);
+    g_place.in_game = in_game;
+    snprintf(g_place.region, sizeof g_place.region, "%s", in_game && region ? region : "");
+    snprintf(g_place.chapter, sizeof g_place.chapter, "%s", chapter);
+    pthread_mutex_unlock(&g_place_lock);
+}
+
+// From any thread; false on the title screen and before a map is loaded (both are empty then)
+bool game_place(char *region, size_t rcap, char *chapter, size_t ccap) {
+    pthread_mutex_lock(&g_place_lock);
+    bool in_game = g_place.in_game;
+    snprintf(region, rcap, "%s", g_place.region);
+    snprintf(chapter, ccap, "%s", g_place.chapter);
+    pthread_mutex_unlock(&g_place_lock);
+    return in_game;
+}
+
+// The same in one line, for RetroAchievements (runtime/retroach.c): "Glitz Pit, Chapter 3"
+bool game_presence(char *out, size_t cap) {
+    char region[32], chapter[16];
+    if (!game_place(region, sizeof region, chapter, sizeof chapter)) return false;
+    if (!region[0] && !chapter[0]) snprintf(out, cap, "In the game");
+    else snprintf(out, cap, "%s%s%s", region, region[0] && chapter[0] ? ", " : "", chapter);
     return true;
 }
 
 RT_ON_RESET(area_reset) {  // (a reboot: back to the title screen, no map yet)
     snprintf(g_area[!g_area_cur], sizeof g_area[0], "-");
     g_area_cur = !g_area_cur;
+    pthread_mutex_lock(&g_place_lock);
+    memset(&g_place, 0, sizeof g_place);
+    pthread_mutex_unlock(&g_place_lock);
 }
 
 // Frame rate (Video tab "Frame rate", LARECOMP_FPS): the game's frames per second - 30, its own; 60 with Fl4sh's
@@ -389,6 +427,7 @@ void game_pace_present(Cpu *c, int interval) {
     cheat_999();
     { extern void run_fast_frame(void); run_fast_frame(); }  // (holding Y runs faster: runtime/hle/runfast.c)
     area_frame();
+    place_frame();
     { extern void achievements_ttyd_frame(void); achievements_ttyd_frame(); }  // (runtime/hle/achievements.c)
     extern void skip_frame(Cpu *c);  // (cutscene skipping: runtime/hle/skip.c)
     extern bool skip_fast(void);

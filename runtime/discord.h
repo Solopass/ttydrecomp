@@ -1,4 +1,4 @@
-// Discord status ("Rich Presence", issue #96): runtime/discord.c
+// Discord status ("Rich Presence"): runtime/discord.c
 #pragma once
 #include <stddef.h>
 

@@ -1,5 +1,5 @@
-// Discord status ("Rich Presence", issue #96): the player's Discord profile says they're playing, where Samus is and
-// the share of items found ("Phendrana Drifts", "Items 47%"), and for how long, as games with Discord's own SDK do.
+// Discord status ("Rich Presence"): the player's Discord profile says they're playing, where Mario is and the story's
+// chapter ("Glitz Pit", "Chapter 3"), and for how long, as games with Discord's own SDK do.
 //
 // Only the Discord app on this computer is talked to, through its local IPC endpoint: \\.\pipe\discord-ipc-N on
 // Windows; a Unix socket discord-ipc-N in $XDG_RUNTIME_DIR, $TMPDIR or /tmp on Linux and macOS (also where the Flatpak
@@ -8,9 +8,12 @@
 // network from here. Without the app running it looks again every 20 s. Gameplay tab "Discord status" turns it off,
 // and the status is cleared at once. Not on Android (no Discord app endpoint), nor in scripted test runs.
 //
-// What the status says (status_now): the start screen, the game's title menus, or in a game the world and the item
-// percentage (runtime/hle/playlog.c playlog_presence). Discord takes 5 updates in 20 s: a change goes out at most
-// every 5 s, the latest one winning.
+// What the status says (status_now): the start screen, the title screen, or in a game the place and the chapter
+// (runtime/hle/game.c game_place). Discord takes 5 updates in 20 s: a change goes out at most every 5 s, the latest
+// one winning.
+//
+// Tests: LARECOMP_DISCORD_PIPE=<name> talks only to a stand-in for the Discord app, at \\.\pipe\<name> (Windows) or the
+// Unix socket <name> (a path). Scripted runs have no status without it, so they never touch the player's profile.
 #include "discord.h"
 
 #include <stdatomic.h>
@@ -37,9 +40,10 @@
 #include "rt.h"
 #include "settings.h"
 
-// TTYDRecomp's application on Discord (discord.com/developers/applications): its name is what the profile says is
-// being played, its Rich Presence art asset "icon" the picture. LARECOMP_DISCORD_APP_ID overrides it (tests).
-#define DISCORD_APP_ID ""  // (none yet: PrimeRecomp's would name the wrong game on profiles)
+// TTYDRecomp's application on Discord (discord.com/developers/applications): its name ("Paper Mario TTYD Remaster") is
+// what the profile says is being played, its icon the picture (it has no Rich Presence art assets, so none is named).
+// LARECOMP_DISCORD_APP_ID overrides it (tests).
+#define DISCORD_APP_ID "1581425199306244330"
 
 enum { OP_HANDSHAKE = 0, OP_FRAME = 1, OP_CLOSE = 2, OP_PING = 3, OP_PONG = 4 };
 enum { ST_OFF, ST_NO_APP_ID, ST_LOOKING, ST_CONNECTED, ST_REFUSED, ST_TEST };
@@ -60,12 +64,15 @@ typedef HANDLE Conn;
 #define NO_CONN INVALID_HANDLE_VALUE
 
 static Conn conn_open(char *name, size_t cap) {
-    for (int i = 0; i < 10; i++) {
-        char path[64];
-        snprintf(path, sizeof path, "\\\\.\\pipe\\discord-ipc-%d", i);
+    const char *test = getenv("LARECOMP_DISCORD_PIPE");
+    for (int i = 0; i < (test ? 1 : 10); i++) {
+        char pipe[96], path[128];
+        if (test) snprintf(pipe, sizeof pipe, "%s", test);
+        else snprintf(pipe, sizeof pipe, "discord-ipc-%d", i);
+        snprintf(path, sizeof path, "\\\\.\\pipe\\%s", pipe);
         HANDLE h = CreateFileA(path, GENERIC_READ | GENERIC_WRITE, 0, NULL, OPEN_EXISTING, 0, NULL);
         if (h != INVALID_HANDLE_VALUE) {
-            snprintf(name, cap, "discord-ipc-%d", i);
+            snprintf(name, cap, "%s", pipe);
             return h;
         }
     }
@@ -103,7 +110,29 @@ typedef int Conn;
 #define MSG_NOSIGNAL 0  // (macOS: SO_NOSIGPIPE on the socket instead)
 #endif
 
+static Conn conn_connect(const char *path) {
+    struct sockaddr_un a;
+    memset(&a, 0, sizeof a);
+    a.sun_family = AF_UNIX;
+    int k = snprintf(a.sun_path, sizeof a.sun_path, "%s", path);
+    if (k <= 0 || k >= (int)sizeof a.sun_path || access(a.sun_path, F_OK)) return NO_CONN;
+    int fd = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (fd < 0) return NO_CONN;
+#ifdef SO_NOSIGPIPE
+    int one = 1;
+    setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
+#endif
+    if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0) return fd;
+    close(fd);
+    return NO_CONN;
+}
+
 static Conn conn_open(char *name, size_t cap) {
+    const char *test = getenv("LARECOMP_DISCORD_PIPE");
+    if (test) {
+        snprintf(name, cap, "a test's stand-in");
+        return conn_connect(test);
+    }
     const char *dirs[6];
     int nd = 0;
     static const char *const envs[] = {"XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"};
@@ -117,22 +146,12 @@ static Conn conn_open(char *name, size_t cap) {
     for (int i = 0; i < 10; i++)
         for (int d = 0; d < nd; d++)
             for (size_t s = 0; s < sizeof subs / sizeof *subs; s++) {
-                struct sockaddr_un a;
-                memset(&a, 0, sizeof a);
-                a.sun_family = AF_UNIX;
-                int k = snprintf(a.sun_path, sizeof a.sun_path, "%s/%sdiscord-ipc-%d", dirs[d], subs[s], i);
-                if (k <= 0 || k >= (int)sizeof a.sun_path || access(a.sun_path, F_OK)) continue;
-                int fd = socket(AF_UNIX, SOCK_STREAM, 0);
-                if (fd < 0) return NO_CONN;
-#ifdef SO_NOSIGPIPE
-                int one = 1;
-                setsockopt(fd, SOL_SOCKET, SO_NOSIGPIPE, &one, sizeof one);
-#endif
-                if (connect(fd, (struct sockaddr *)&a, sizeof a) == 0) {
-                    snprintf(name, cap, "%sdiscord-ipc-%d", subs[s], i);  // (not the folder: the log stays private)
-                    return fd;
-                }
-                close(fd);
+                char path[512];
+                snprintf(path, sizeof path, "%s/%sdiscord-ipc-%d", dirs[d], subs[s], i);
+                Conn c = conn_connect(path);
+                if (c == NO_CONN) continue;
+                snprintf(name, cap, "%sdiscord-ipc-%d", subs[s], i);  // (not the folder: the log stays private)
+                return c;
             }
     return NO_CONN;
 }
@@ -248,30 +267,25 @@ static void json_escape(char *out, size_t cap, const char *s) {
 
 // ------------------------------------------------------------------ the status
 extern int g_start_screen;  // (runtime/hle/game.c)
-bool playlog_presence(char *world, size_t cap, int *items_pct);  // (runtime/hle/playlog.c)
-const char *rt_version(void);  // (runtime/ui/launcher.mm)
+bool game_place(char *region, size_t rcap, char *chapter, size_t ccap);  // (runtime/hle/game.c)
 
 static void status_now(char *details, char *state, size_t cap) {
-    char world[96];
-    int pct = -1;
+    char region[48], chapter[32];
     state[0] = 0;
     if (g_start_screen) snprintf(details, cap, "Start screen");
-    else if (playlog_presence(world, sizeof world, &pct)) {
-        snprintf(details, cap, "%s", world);
-        if (pct >= 0) snprintf(state, cap, "Items %d%%", pct);
-    } else snprintf(details, cap, "Main menu");
+    else if (!game_place(region, sizeof region, chapter, sizeof chapter)) snprintf(details, cap, "Title screen");
+    else if (region[0]) snprintf(details, cap, "%s", region), snprintf(state, cap, "%s", chapter);
+    else snprintf(details, cap, "%s", chapter[0] ? chapter : "In the game");  // (a map without a name: the ending's)
 }
 
 static bool send_status(const char *details, const char *state, long long start_ms, int nonce) {
-    char d[256], s[256], v[64], j[1024];
+    char d[256], s[256], j[1024];
     json_escape(d, sizeof d, details);
     json_escape(s, sizeof s, state);
-    json_escape(v, sizeof v, rt_version());
     snprintf(j, sizeof j,
              "{\"cmd\":\"SET_ACTIVITY\",\"args\":{\"pid\":%d,\"activity\":{\"details\":\"%s\",%s%s%s"
-             "\"timestamps\":{\"start\":%lld},\"assets\":{\"large_image\":\"icon\",\"large_text\":\"Paper Mario: The "
-             "Thousand-Year Door - TTYDRecomp %s\"}}},\"nonce\":\"%d\"}",
-             self_pid(), d, *s ? "\"state\":\"" : "", s, *s ? "\"," : "", start_ms, v, nonce);
+             "\"timestamps\":{\"start\":%lld}}},\"nonce\":\"%d\"}",
+             self_pid(), d, *s ? "\"state\":\"" : "", s, *s ? "\"," : "", start_ms, nonce);
     return send_frame(OP_FRAME, j);
 }
 
@@ -381,8 +395,8 @@ void discord_start(void) {
     static bool started;
     if (started) return;
     started = true;
-    // (scripted test runs leave the player's Discord alone, unless a test names an application)
-    if ((getenv("LARECOMP_INPUT") || getenv("LARECOMP_HIDDEN")) && !getenv("LARECOMP_DISCORD_APP_ID")) {
+    // (scripted test runs leave the player's Discord alone)
+    if ((getenv("LARECOMP_INPUT") || getenv("LARECOMP_HIDDEN")) && !getenv("LARECOMP_DISCORD_PIPE")) {
         g_state = ST_TEST;
         return;
     }
@@ -395,7 +409,7 @@ const char *discord_status_text(void) {
     switch (g_state) {
     case ST_CONNECTED: return "Shown on your Discord profile now.";
     case ST_LOOKING: return "Discord isn't running on this computer: it's shown once Discord starts.";
-    case ST_REFUSED: return "The Discord app turned TTYDRecomp away (ttydrecomp.log has its reason).";
+    case ST_REFUSED: return "The Discord app turned TTYDRecomp away (the log has its reason).";
     case ST_NO_APP_ID: return "Not available in this build.";
     case ST_TEST: return "Off in test runs.";
     default: return "Off.";
