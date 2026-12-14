@@ -21,6 +21,7 @@ extern "C" bool vk_imgui_backend_init(void);  // runtime/nvn/vulkan/imgui_glue.c
 extern "C" {
 #include "../hle.h"
 #include "../settings.h"
+#include "../hle/pouch_stack.h"
 #include "../nvn/dlss.h"
 #include "../nvn/fsr.h"
 #include "../hle/wiimote.h"
@@ -917,6 +918,15 @@ static void tab_gameplay_ttyd(void) {
             g_settings.run_fast = v == 2 ? 200 : v == 1 ? 150 : 100;
             settings_save();
         }
+    }
+    opt_section("Inventory");
+    if (opt_toggle("20-slot pouch from start", &g_settings.pouch_20_start, false,
+                   "Unlock all 20 native pouch item slots from Chapter 1 without needing the Strange Sack."))
+        settings_save();
+    if (opt_toggle("Stack consumable items (1 slot/type)", &g_settings.item_stacking, false,
+                   "Each unique consumable takes 1 pouch slot and stacks up to 20 (99 with Strange Sack).")) {
+        rt_pouch_on_load();
+        settings_save();
     }
     opt_section("Battles");
     if (opt_toggle("Easy Superguard", &g_settings.easy_superguard, false,
@@ -2215,7 +2225,9 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     bool kbd = g_kbd.load() == 1;
     bool popup = achievements_popup_active(!open && !kbd);  // (one just earned: over the game, not over the menu)
     float cover = skip_cover();  // (a cutscene being skipped: runtime/hle/skip.c)
-    if (!open && !kbd && !g_settings.show_fps && !popup && cover <= 0) {
+    PouchStackView stacks[20];
+    int n_stacks = (!open && !kbd && g_settings.item_stacking) ? rt_pouch_get_stacked_snapshot(stacks, 20) : 0;
+    if (!open && !kbd && !g_settings.show_fps && !popup && cover <= 0 && n_stacks == 0) {
         if (g_inited) { pthread_mutex_lock(&q_lock); q_events.clear(); pthread_mutex_unlock(&q_lock); }
         return;
     }
@@ -2295,6 +2307,24 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     }
 
     if (cover > 0) skip_cover_draw(io.DisplaySize, cover, scale);
+    if (n_stacks > 0) {
+        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16 * scale, io.DisplaySize.y - 16 * scale),
+                                ImGuiCond_Always, ImVec2(1, 1));
+        ImGui::SetNextWindowBgAlpha(0.45f);
+        ImGui::Begin("##stacks", NULL,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
+                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs |
+                     ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
+        ImGui::SetWindowFontScale(0.65f);
+        ImGui::TextDisabled("STACKED ITEMS");
+        for (int i = 0; i < n_stacks; i++) {
+            const char *lbl = stacks[i].item_id;
+            if (!strncmp(lbl, "ITEM_", 5)) lbl += 5;
+            ImGui::Text("%s x%d", lbl, stacks[i].count);
+        }
+        ImGui::SetWindowFontScale(1.0f);
+        ImGui::End();
+    }
     if (popup && !open && !kbd) achievements_popup_draw(io.DisplaySize, g_menu_font, g_menu_font_big, scale);
     if (kbd) keyboard_draw(io, scale);
     ImGui::Render();

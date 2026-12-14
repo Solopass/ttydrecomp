@@ -15,6 +15,7 @@
 #include "../romfs_build.h"
 #include "../mods.h"
 #include "../save_sync.h"
+#include "../hle/pouch_stack.h"
 #include "../../third_party/zstd/zstd.h"  // (builtin_file_changes)
 
 #define FS_PATH_NOT_FOUND MAKE_RESULT(2, 1)
@@ -765,7 +766,10 @@ static void commit(HostFs *fs) {
         LOG("[save] committed %s (%lld bytes)\n", path, (long long)sb.st_size);
     }
     fs->npending = 0;
-    if (fs->journaled) recomp_saves_write_end();
+    if (fs->journaled) {
+        recomp_saves_write_end();
+        rt_pouch_on_save();
+    }
 }
 
 // The game closed the file / directory / mount: the host one too (they used to stay open for the whole run)
@@ -817,7 +821,10 @@ static void file(Service *s, IpcReq *req, IpcResp *resp) {
             LOG("[save] read %s off %lld size %lld -> guest %llx\n", f->path, (long long)off, (long long)size, (unsigned long long)b->addr);
             // (a save loaded: what it holds isn't earned again - runtime/hle/achievements.c)
             const char *name = strrchr(f->path, '/');
-            if (off == 0 && n > 0 && name && !strcmp(name + 1, "save.bin")) achievements_save_read();
+            if (off == 0 && n > 0 && name && !strcmp(name + 1, "save.bin")) {
+                achievements_save_read();
+                rt_pouch_on_load();
+            }
         }
         OUT(int64_t, 0) = n < 0 ? 0 : n;
         resp_size(resp, 8);

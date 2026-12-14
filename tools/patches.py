@@ -373,3 +373,52 @@ PATCHES[0x700037afdc] = _light_lists('0xff0000', 'c->x[8] = (uint32_t)rt_light_l
 PATCHES[0x700037afec] = _light_lists('0xff0000', 'c->x[8] = rt_light_list_size();')                  # the buffer's
 PATCHES[0x700037b02c] = _light_lists('0xff0000', 'c->x[8] = c->x[4] + rt_light_list_size();')       # the pool's next free byte
 PATCHES[0x700037f3e4] = _light_lists('0xff0000', 'c->x[2] = (uint32_t)rt_light_list_size();')       # emptied (0xff) each time
+
+# 20-slot pouch from Chapter 1 (all 12 ITEM_KEY_POUCH Strange Sack checks: 15/14 -> 20/19 when pouch_20_start is on).
+def _pouch_limit(want_word, fallback_val, new_val):
+    def patch(gen, a):
+        assert gen.word(a) == want_word, f'{a:#x}: expected {want_word:#x}, got {gen.word(a):#x}'
+        return (
+            '{ extern int rt_pouch_20_start(void); '
+            f'c->x[9] = rt_pouch_20_start() ? {new_val:#x}ull : {fallback_val:#x}ull; }}'
+        )
+    return patch
+
+for _a in (0x70002abc68, 0x70002ac46c, 0x70002ac86c, 0x70002acb70,
+           0x70004b1010, 0x70004b207c, 0x70006540d8, 0x7000681be0,
+           0x70006e6e50, 0x70009a5cac):
+    PATCHES[_a] = _pouch_limit(0x528001e9, 0xf, 0x14)
+for _a in (0x70002abf4c, 0x70002ac320):
+    PATCHES[_a] = _pouch_limit(0x528001c9, 0xe, 0x13)
+
+# 1-slot-per-item stacking (Phase 2): keep pouch + 0xc50 as 20 native std::string slots with per-slot counts.
+PATCHES[0x70002ac47c] = lambda gen, a: (
+    '{ extern int rt_pouch_try_add(uint64_t, uint64_t, int); '
+    'if (rt_pouch_try_add(c->x[19], c->x[20], (int)c->x[8])) { c->x[0] = 1; goto L_70002ac5c0; } } '
+    + _own(gen, a)
+)
+PATCHES[0x70002ac9ec] = lambda gen, a: (
+    '{ extern int rt_pouch_try_consume_at(uint64_t, int); '
+    'if (rt_pouch_try_consume_at(c->x[25], (int)c->x[27])) { c->x[0] = 1; goto L_70002acaa4; } } '
+    + _own(gen, a)
+)
+PATCHES[0x70002acc78] = lambda gen, a: (
+    '{ extern int rt_pouch_try_consume_at(uint64_t, int); '
+    'if (rt_pouch_try_consume_at(c->x[24], (int)c->x[26])) { c->x[0] = 1; goto L_70002acd60; } } '
+    + _own(gen, a)
+)
+def _pouch_free_check(gen, a):
+    assert gen.word(a) == 0x7100041f, f'{a:#x}: expected cmp w0, #1 (0x7100041f), got {gen.word(a):#x}'
+    return (
+        '{ extern int rt_pouch_can_stack_item(uint64_t); '
+        'if (!c->x[0] && rt_pouch_can_stack_item(c->x[23])) c->x[0] = 1; } '
+        + _own(gen, a)
+    )
+PATCHES[0x70006e56bc] = _pouch_free_check
+PATCHES[0x70002a9a30] = lambda gen, a: (
+    '{ extern void rt_pouch_sort_enter(uint64_t); rt_pouch_sort_enter(c->x[0]); } ' + _own(gen, a)
+)
+def _pouch_sort_ret(gen, a):
+    assert gen.word(a) == 0xd65f03c0, f'{a:#x}: expected ret (0xd65f03c0), got {gen.word(a):#x}'
+    return '{ extern void rt_pouch_sort_exit(void); rt_pouch_sort_exit(); } ' + _own(gen, a)
+PATCHES[0x70002ab998] = _pouch_sort_ret

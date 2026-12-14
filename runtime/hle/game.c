@@ -15,6 +15,7 @@
 #include "../kernel.h"
 #include "../platform.h"
 #include "../settings.h"
+#include "pouch_stack.h"
 #include "atmocheats.h"
 
 int g_start_screen;  // runtime/ui/launcher.mm: the start screen is up - before the first boot nothing is loaded
@@ -184,6 +185,8 @@ int rt_known_patch(uint64_t addr, uint32_t word) {
         if (known_patches[i].addr == addr && known_patches[i].word == word) return known_patches[i].id;
     return 0;
 }
+
+int rt_pouch_20_start(void) { return g_settings.pouch_20_start ? 1 : 0; }
 
 // The game's own resolution (Video: Game resolution, GAME_RES_*) as this run started: the game sizes its targets once,
 // and a change halfway would mix sizes - the setting applies from the next start
@@ -426,6 +429,7 @@ void game_pace_present(Cpu *c, int interval) {
     atmo_cheats_frame();
     cheat_999();
     { extern void run_fast_frame(void); run_fast_frame(); }  // (holding Y runs faster: runtime/hle/runfast.c)
+    rt_pouch_tick();
     area_frame();
     place_frame();
     { extern void achievements_ttyd_frame(void); achievements_ttyd_frame(); }  // (runtime/hle/achievements.c)

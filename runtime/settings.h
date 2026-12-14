@@ -133,6 +133,8 @@ typedef struct {
     bool fast_text;          // Gameplay: Faster text, skippable (Faster Text Speed; on by itself at 60 FPS)
     bool skip_cutscenes;     // Gameplay: + skips the scenes the game doesn't skip itself, run to their end out of sight
                              // (runtime/hle/skip.c)
+    bool pouch_20_start;     // Gameplay: Unlock all 20 native pouch slots from the start (no Strange Sack needed)
+    bool item_stacking;      // Gameplay: Stack identical consumable items (1 slot per type, 20->99 cap)
     bool easy_superguard;    // Gameplay: a guard counts as a Superguard (Easy Superguard)
     int run_fast;            // Gameplay: holding Y runs faster, percent of Mario's speed: 100 (off), 150 or 200
     bool cheat_999;          // Cheats: 999 coins, BP, Star Pieces and Pianta coins, 99 Star Points and Shine Sprites

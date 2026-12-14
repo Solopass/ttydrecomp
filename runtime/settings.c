@@ -42,6 +42,8 @@ Settings g_settings = {
     .color_filter = true,
     .sharpening = false,
     .fine_lighting = true,
+    .pouch_20_start = false,
+    .item_stacking = false,
     .mod_res = GAME_RES_SWITCH,
     .vsync = true,
     .vsync_mode = VSYNC_MAILBOX,
@@ -272,6 +274,8 @@ void settings_load(void) {
         else if (!strcmp(key, "fine_lighting")) g_settings.fine_lighting = atoi(val) != 0;
         else if (!strcmp(key, "fast_text")) g_settings.fast_text = atoi(val) != 0;
         else if (!strcmp(key, "skip_cutscenes")) g_settings.skip_cutscenes = atoi(val) != 0;
+        else if (!strcmp(key, "pouch_20_start")) g_settings.pouch_20_start = atoi(val) != 0;
+        else if (!strcmp(key, "item_stacking")) g_settings.item_stacking = atoi(val) != 0;
         else if (!strcmp(key, "easy_superguard")) g_settings.easy_superguard = atoi(val) != 0;
         else if (!strcmp(key, "run_fast")) g_settings.run_fast = atoi(val) == 150 || atoi(val) == 200 ? atoi(val) : 100;
         else if (!strcmp(key, "cheat_999")) g_settings.cheat_999 = atoi(val) != 0;
@@ -468,8 +472,9 @@ static void write_settings(void *o) {
     put(o, "mod_res = %d\n", g_settings.mod_res);
     put(o, "mod_lod = %d\nmod_light_fix = %d\ncolor_filter = %d\ngame_sharpening = %d\nfine_lighting = %d\n", g_settings.mod_lod,
         g_settings.mod_light_fix, g_settings.color_filter, g_settings.sharpening, g_settings.fine_lighting);
-    put(o, "fast_text = %d\nskip_cutscenes = %d\neasy_superguard = %d\ncheat_999 = %d\n", g_settings.fast_text,
-        g_settings.skip_cutscenes, g_settings.easy_superguard, g_settings.cheat_999);
+    put(o, "fast_text = %d\nskip_cutscenes = %d\npouch_20_start = %d\nitem_stacking = %d\neasy_superguard = %d\ncheat_999 = %d\n",
+        g_settings.fast_text, g_settings.skip_cutscenes, g_settings.pouch_20_start, g_settings.item_stacking,
+        g_settings.easy_superguard, g_settings.cheat_999);
     put(o, "run_fast = %d\n", g_settings.run_fast == 150 || g_settings.run_fast == 200 ? g_settings.run_fast : 100);
     {
         static const char *const vm[] = {"mailbox", "fifo", "fifo_relaxed", "immediate"};
