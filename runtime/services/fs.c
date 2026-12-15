@@ -823,6 +823,8 @@ static void file(Service *s, IpcReq *req, IpcResp *resp) {
             const char *name = strrchr(f->path, '/');
             if (off == 0 && n > 0 && name && !strcmp(name + 1, "save.bin")) {
                 achievements_save_read();
+            }
+            if (off == 0 && n > 0 && name && (!strncmp(name + 1, "data00_", 7) || !strcmp(name + 1, "cf.bin"))) {
                 rt_pouch_on_load();
             }
         }

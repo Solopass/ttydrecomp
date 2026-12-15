@@ -318,6 +318,10 @@ void rt_pouch_on_save(void) {
         stack_file_paths(stack_path, sizeof stack_path, stack_tmp, sizeof stack_tmp);
         StackSaveFile sf = {0};
         FILE *rf = fopen(stack_path, "rb");
+        if (!g_settings.item_stacking && !rf) {
+            pthread_mutex_unlock(&g_lock);
+            return;
+        }
         if (rf) {
             StackSaveFile prev;
             if (fread(&prev, sizeof prev, 1, rf) == 1 && prev.magic == STACK_MAGIC && prev.version == STACK_VERSION) {
