@@ -928,6 +928,20 @@ static void tab_gameplay_ttyd(void) {
         rt_pouch_on_load();
         settings_save();
     }
+    if (g_settings.item_stacking) {
+        PouchStackView stacks[20];
+        int n_stacks = rt_pouch_get_stacked_snapshot(stacks, 20);
+        if (n_stacks > 0) {
+            ImGui::Indent(12.0f);
+            ImGui::TextDisabled("Stacked items in pouch:");
+            for (int i = 0; i < n_stacks; i++) {
+                const char *lbl = stacks[i].item_id;
+                if (!strncmp(lbl, "ITEM_", 5)) lbl += 5;
+                ImGui::BulletText("%s x%d", lbl, stacks[i].count);
+            }
+            ImGui::Unindent(12.0f);
+        }
+    }
     opt_section("Battles");
     if (opt_toggle("Easy Superguard", &g_settings.easy_superguard, false,
                    "Fl4sh's Easy Superguard: a guard (A) counts as a Superguard (B)."))
@@ -2225,9 +2239,7 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     bool kbd = g_kbd.load() == 1;
     bool popup = achievements_popup_active(!open && !kbd);  // (one just earned: over the game, not over the menu)
     float cover = skip_cover();  // (a cutscene being skipped: runtime/hle/skip.c)
-    PouchStackView stacks[20];
-    int n_stacks = (!open && !kbd && g_settings.item_stacking) ? rt_pouch_get_stacked_snapshot(stacks, 20) : 0;
-    if (!open && !kbd && !g_settings.show_fps && !popup && cover <= 0 && n_stacks == 0) {
+    if (!open && !kbd && !g_settings.show_fps && !popup && cover <= 0) {
         if (g_inited) { pthread_mutex_lock(&q_lock); q_events.clear(); pthread_mutex_unlock(&q_lock); }
         return;
     }
@@ -2307,24 +2319,6 @@ void menu_render(void *cmd, uint32_t target_w, uint32_t target_h) {
     }
 
     if (cover > 0) skip_cover_draw(io.DisplaySize, cover, scale);
-    if (n_stacks > 0) {
-        ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x - 16 * scale, io.DisplaySize.y - 16 * scale),
-                                ImGuiCond_Always, ImVec2(1, 1));
-        ImGui::SetNextWindowBgAlpha(0.45f);
-        ImGui::Begin("##stacks", NULL,
-                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize |
-                     ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoInputs |
-                     ImGuiWindowFlags_NoNav | ImGuiWindowFlags_NoFocusOnAppearing);
-        ImGui::SetWindowFontScale(0.65f);
-        ImGui::TextDisabled("STACKED ITEMS");
-        for (int i = 0; i < n_stacks; i++) {
-            const char *lbl = stacks[i].item_id;
-            if (!strncmp(lbl, "ITEM_", 5)) lbl += 5;
-            ImGui::Text("%s x%d", lbl, stacks[i].count);
-        }
-        ImGui::SetWindowFontScale(1.0f);
-        ImGui::End();
-    }
     if (popup && !open && !kbd) achievements_popup_draw(io.DisplaySize, g_menu_font, g_menu_font_big, scale);
     if (kbd) keyboard_draw(io, scale);
     ImGui::Render();
